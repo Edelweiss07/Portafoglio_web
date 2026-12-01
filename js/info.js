@@ -124,6 +124,7 @@ ${GRASSETTO}`],
   salvadanai: ['Salvadanai', `Soldi che tieni sul conto ma che sono già destinati a qualcosa (vacanze, emergenze, figli).
 
 • Tocca un mese per inserire il saldo del salvadanaio: vale anche per i mesi seguenti finché non lo cambi. I mesi con il bordo colorato sono quelli in cui hai inserito un valore.
+• Tocca il nome per aprire o chiudere la scheda del salvadanaio (all'apertura sono tutte chiuse).
 • Tocca la matita per rinominare, eliminare o impostare obiettivo e scadenza. Le frasi motivazionali si impostano nella scheda Obiettivi.
 
 Formule:
@@ -147,7 +148,7 @@ ${SMART}`],
 • Frasi dei salvadanai: compaiono sotto l'avanzamento di ogni salvadanaio con un obiettivo.
 • Frasi del minimo e del massimo della proiezione: compaiono nella scheda Proiezione, accanto al Saldo contabile più basso e più alto di tutto il periodo.
 
-Sopra ogni elenco vedi la frase che compare adesso. Le modifiche si salvano subito; "Frasi predefinite" ripristina quelle iniziali.
+Tocca il titolo di una sezione (o il nome di un salvadanaio) per aprirla o chiuderla. Sopra ogni elenco vedi la frase che compare adesso. Le modifiche si salvano subito; "Frasi predefinite" ripristina quelle iniziali.
 
 ${FRASI_SMART}`],
 
@@ -169,17 +170,8 @@ ${FRASI_SMART}`],
 A parità di valore vale il primo mese. Se hai attivato l'estinzione di un finanziamento, si usa il saldo con le estinzioni.
 Tocca il minimo o il massimo per aprire quel mese. Le frasi si impostano nella scheda Obiettivi.`],
 
-  impostazioni: ['Impostazioni', `Impostazioni generali dell'app: voci periodiche e straordinarie (pulsante "Gestisci le voci"), periodo della proiezione, valori di partenza, finanziamenti, plafond delle carte, backup, esportazione in Excel, link per condividere l'app e reset.
+  impostazioni: ['Impostazioni', `Impostazioni generali dell'app: voci periodiche e straordinarie (pulsante "Gestisci le voci"), periodo della proiezione, valori di partenza e plafond delle carte (in un'unica sezione), finanziamenti, backup, esportazione in Excel, link per condividere l'app e reset.
 In fondo trovi il numero di versione.`],
-
-  periodo: ['Periodo della proiezione', `• Mese e anno di inizio: il primo mese calcolato.
-• Ultimo anno: la proiezione arriva a dicembre di quell'anno.
-Allungare il periodo non cancella nulla; accorciarlo nasconde i mesi esclusi senza cancellarne i dati.`],
-
-  valoriPartenza: ['Valori di partenza', `Valori alla fine del mese prima dell'inizio della proiezione.
-• Saldo contabile iniziale: il saldo da cui parte il calcolo.
-Il debito residuo di prestiti e finanziamenti si inserisce nella sezione Finanziamenti, uno per uno.
-Esempio: se la proiezione inizia a gennaio, inserisci i valori al 31 dicembre.`],
 
   finanziamenti: ['Finanziamenti', `Prestiti e acquisti a rate, ognuno con:
 • Nome.
@@ -192,9 +184,18 @@ La rata non viene tolta dal Saldo contabile: deve essere già compresa nelle Spe
 
 Nel grafico "Andamento" della Proiezione vedi da quale mese puoi estinguere ogni finanziamento senza andare in negativo, dal residuo più basso al più alto; con il pulsante "Estingui" la proiezione viene ricalcolata con l'estinzione in quel mese.`],
 
-  parametri: ['Parametri', `• Disponibilità carte (plafond): il limite mensile delle carte di credito. Serve a calcolare le Spese carte attuali = Plafond − Residuo carte.
-Il valore del buono pasto si imposta mese per mese con il pulsante "Parametri del mese".`],
+  datiGenerali: ['Periodo, valori di partenza e parametri', `Periodo della proiezione
+• Mese e anno di inizio: il primo mese calcolato.
+• Ultimo anno: la proiezione arriva a dicembre di quell'anno.
+Allungare il periodo non cancella nulla; accorciarlo nasconde i mesi esclusi senza cancellarne i dati.
 
+Valori di partenza (alla fine del mese prima dell'inizio della proiezione)
+• Saldo contabile iniziale: il saldo da cui parte il calcolo.
+Esempio: se la proiezione inizia a gennaio, inserisci il saldo al 31 dicembre. Il debito residuo di prestiti e finanziamenti si inserisce nella sezione Finanziamenti, uno per uno.
+
+Parametri
+• Disponibilità carte (plafond): il limite mensile delle carte di credito. Serve a calcolare le Spese carte attuali = Plafond − Residuo carte.
+Il valore del buono pasto si imposta mese per mese con il pulsante "Parametri del mese".`],
   frasiHome: ['Frasi della Home', `Ogni frase ha una soglia in euro.
 • Soglia negativa: è superata quando la Disponibilità è minore della soglia.
 • Soglia positiva o zero: è superata quando la Disponibilità la raggiunge o è maggiore.

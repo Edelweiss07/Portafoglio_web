@@ -441,3 +441,18 @@ button.mese-testa {
 .anteprima-frase .spento-t { color: var(--testo-2); }
 .gruppo-salvadanaio + .gruppo-salvadanaio { border-top: 1px solid var(--bordo); margin-top: 12px; padding-top: 8px; }
 .gruppo-salvadanaio h4 { margin-top: 6px; }
+
+/* ---------- Schede espandibili ---------- */
+
+.scheda-toggle {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 6px 0;
+  margin: 0; text-align: left; color: inherit; font: inherit; cursor: pointer;
+}
+.toggle-testi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.toggle-testi small { font-size: 0.8rem; color: var(--testo-2); font-weight: 400; }
+.scheda-toggle strong { font-size: 1.05rem; white-space: nowrap; }
+.espandibile > .scheda-corpo[hidden] { display: none; }
+.scheda.espandibile:not(.aperta) { padding-bottom: 10px; }
+.scheda.espandibile.aperta > .scheda-corpo { border-top: 1px solid var(--bordo); padding-top: 6px; }
+.salvadanaio .mese-testa { margin-bottom: 0; }
+.gruppo-salvadanaio .scheda-toggle h4 { margin: 0; }

@@ -64,11 +64,21 @@ export const ICONE = {
 export const pulsanteInfo = (chiaveInfo) =>
   `<button type="button" class="icona-btn info-btn" data-info="${chiaveInfo}" aria-label="Informazioni: ${esc(INFO[chiaveInfo][0])}">${ICONE.info}</button>`;
 
-/** Scheda con titolo, pulsante ⓘ facoltativo e contenuto. */
-export function sezione(titolo, corpo, { evidenziata = false, info = null, id = '' } = {}) {
-  return `<section class="scheda${evidenziata ? ' evidenziata' : ''}"${id ? ` id="${id}"` : ''}>
-    <div class="scheda-titolo"><h3>${esc(titolo)}</h3>${info ? pulsanteInfo(info) : ''}</div>
-    <div class="scheda-corpo">${corpo}</div>
+/**
+ * Scheda con titolo, pulsante ⓘ facoltativo e contenuto.
+ * espandibile: { chiave, aperta, riassunto? } → il titolo diventa un pulsante che apre e chiude il contenuto
+ * (riassunto: testo breve sotto il titolo, visibile anche a scheda chiusa).
+ */
+export function sezione(titolo, corpo, { evidenziata = false, info = null, id = '', espandibile = null } = {}) {
+  const e = espandibile;
+  const testa = e
+    ? `<button type="button" class="scheda-toggle" data-espandi="${esc(e.chiave)}" aria-expanded="${!!e.aperta}">
+        <span class="toggle-testi"><h3>${esc(titolo)}</h3>${e.riassunto ? `<small>${esc(e.riassunto)}</small>` : ''}</span>
+        <span class="freccia">${ICONE.giu}</span></button>`
+    : `<h3>${esc(titolo)}</h3>`;
+  return `<section class="scheda${evidenziata ? ' evidenziata' : ''}${e ? ' espandibile' : ''}${e?.aperta ? ' aperta' : ''}"${id ? ` id="${id}"` : ''}>
+    <div class="scheda-titolo">${testa}${info ? pulsanteInfo(info) : ''}</div>
+    <div class="scheda-corpo"${e && !e.aperta ? ' hidden' : ''}>${corpo}</div>
   </section>`;
 }
 
