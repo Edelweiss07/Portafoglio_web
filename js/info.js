@@ -41,7 +41,7 @@ ${GRASSETTO}`],
 • Disponibilità = Saldo disponibile − Target saldo.
 
 Disponibilità positiva: hai più soldi di quanto previsto. Negativa: sei sotto il piano.
-La frase sotto cambia in base alla Disponibilità; le frasi e le soglie si impostano in Impostazioni.
+La frase sotto cambia in base alla Disponibilità; le frasi e le soglie si impostano nella scheda Obiettivi.
 
 A inizio mese la Disponibilità del mese finito viene sommata all'Extra di quel mese: così la proiezione riparte dai soldi che hai davvero.
 
@@ -69,7 +69,7 @@ ${GRASSETTO}`],
 • Mancano = Obiettivo − Saldo.
 • Da mettere da parte ogni mese = Mancano ÷ mesi rimasti fino alla scadenza.
 
-Obiettivo, scadenza e frasi si impostano nella scheda Salvadanai, toccando la matita.
+Obiettivo e scadenza si impostano nella scheda Salvadanai, toccando la matita; le frasi nella scheda Obiettivi.
 
 ${SMART}`],
 
@@ -92,6 +92,8 @@ Formule:
 • Saldo al netto dei salvadanai = Saldo contabile − Totale salvadanai.
 • Saldo al netto dei finanziamenti = Saldo contabile − Residuo finanziamenti.
 • Saldo netto totale = Saldo contabile − Totale salvadanai − Residuo finanziamenti.
+
+Minimo e massimo: nel grafico "Andamento" il punto arancione "Min" segna il mese con il Saldo contabile più basso di tutta la proiezione, quello blu "Max" il più alto. Gli stessi mesi hanno un'etichetta colorata nell'elenco e compaiono nella scheda "Minimo e massimo della proiezione", con le frasi impostate nella scheda Obiettivi; toccali per andare al mese.
 
 Grafici: "Andamento" mostra il Saldo contabile su tutto il periodo. I punti verdi numerati indicano da quando puoi estinguere ogni finanziamento senza che il saldo vada mai in negativo: si parte da quello con il residuo più basso, poi il successivo tenendo conto dei soldi già usati. Pagato il residuo, le rate dei mesi dopo restano sul conto (sono comprese nelle Spese fisse).
 Il pulsante "Estingui" accanto a ogni finanziamento ricalcola tutta la proiezione (anche il Target della Home) come se pagassi il residuo in quel mese: il Saldo contabile scende del residuo e dal mese dopo risale delle rate risparmiate. La linea tratteggiata mostra il saldo senza estinzioni. Tocca "✓ Estinto" per tornare indietro.
@@ -122,7 +124,7 @@ ${GRASSETTO}`],
   salvadanai: ['Salvadanai', `Soldi che tieni sul conto ma che sono già destinati a qualcosa (vacanze, emergenze, figli).
 
 • Tocca un mese per inserire il saldo del salvadanaio: vale anche per i mesi seguenti finché non lo cambi. I mesi con il bordo colorato sono quelli in cui hai inserito un valore.
-• Tocca la matita per rinominare, eliminare o impostare obiettivo, scadenza e frasi motivazionali.
+• Tocca la matita per rinominare, eliminare o impostare obiettivo e scadenza. Le frasi motivazionali si impostano nella scheda Obiettivi.
 
 Formule:
 • Saldo netto salvadanaio = Saldo contabile − salvadanai precedenti nell'elenco − questo salvadanaio.
@@ -134,15 +136,40 @@ ${SMART}
 
 ${GRASSETTO}`],
 
-  obiettivoSalvadanaio: ['Obiettivo e frasi del salvadanaio', `• Obiettivo: l'importo da raggiungere (0 = nessun obiettivo).
+  obiettivoSalvadanaio: ['Obiettivo del salvadanaio', `• Obiettivo: l'importo da raggiungere (0 = nessun obiettivo).
 • Scadenza: mese e anno entro cui raggiungerlo. Serve a calcolare quanto mettere da parte ogni mese.
-• Frasi: la soglia è la percentuale dell'obiettivo raggiunta. Compare la frase della soglia più alta raggiunta o superata dall'avanzamento; sotto la soglia più bassa non compare nessuna frase.
+Le frasi motivazionali del salvadanaio si impostano nella scheda Obiettivi.
 
-${SMART}
+${SMART}`],
+
+  obiettivi: ['Obiettivi', `Qui imposti tutte le frasi motivazionali dell'app:
+• Frasi della Home: compaiono sotto la Disponibilità del mese.
+• Frasi dei salvadanai: compaiono sotto l'avanzamento di ogni salvadanaio con un obiettivo.
+• Frasi del minimo e del massimo della proiezione: compaiono nella scheda Proiezione, accanto al Saldo contabile più basso e più alto di tutto il periodo.
+
+Sopra ogni elenco vedi la frase che compare adesso. Le modifiche si salvano subito; "Frasi predefinite" ripristina quelle iniziali.
 
 ${FRASI_SMART}`],
 
-  impostazioni: ['Impostazioni', `Impostazioni generali dell'app: voci periodiche e straordinarie (pulsante "Gestisci le voci"), periodo della proiezione, valori di partenza, finanziamenti, plafond delle carte, frasi motivazionali della Home, backup, esportazione in Excel, link per condividere l'app e reset.
+  frasiSalvadanai: ['Frasi dei salvadanai', `Ogni salvadanaio ha le sue frasi. La soglia è la percentuale dell'obiettivo raggiunta: compare la frase della soglia più alta raggiunta o superata dall'avanzamento; sotto la soglia più bassa non compare nessuna frase.
+Le frasi compaiono solo per i salvadanai con un obiettivo (si imposta nella scheda Salvadanai, toccando la matita).
+
+${FRASI_SMART}`],
+
+  frasiMinMax: ['Frasi del minimo e del massimo', `Il minimo è il Saldo contabile più basso di tutta la proiezione, il massimo il più alto. Ogni frase ha una soglia in euro, con le stesse regole delle frasi della Home:
+• Soglia negativa: è superata quando il valore è minore della soglia.
+• Soglia positiva o zero: è superata quando il valore la raggiunge o è maggiore.
+Se più soglie sono superate compare la frase di quella più lontana da zero.
+Esempio per il minimo: soglie −1.000, −1, 0, 1.000 → con un minimo di −1.500 compare la frase di −1.000; con −300 quella di −1; con 400 quella di 0; con 1.200 quella di 1.000.
+
+${FRASI_SMART}`],
+
+  minMax: ['Minimo e massimo della proiezione', `• Minimo: il mese in cui il Saldo contabile previsto è più basso, in tutto il periodo della proiezione. È il momento più delicato: se è negativo, in quel mese rischi di andare in rosso.
+• Massimo: il mese in cui il Saldo contabile previsto è più alto.
+A parità di valore vale il primo mese. Se hai attivato l'estinzione di un finanziamento, si usa il saldo con le estinzioni.
+Tocca il minimo o il massimo per aprire quel mese. Le frasi si impostano nella scheda Obiettivi.`],
+
+  impostazioni: ['Impostazioni', `Impostazioni generali dell'app: voci periodiche e straordinarie (pulsante "Gestisci le voci"), periodo della proiezione, valori di partenza, finanziamenti, plafond delle carte, backup, esportazione in Excel, link per condividere l'app e reset.
 In fondo trovi il numero di versione.`],
 
   periodo: ['Periodo della proiezione', `• Mese e anno di inizio: il primo mese calcolato.
@@ -168,7 +195,7 @@ Nel grafico "Andamento" della Proiezione vedi da quale mese puoi estinguere ogni
   parametri: ['Parametri', `• Disponibilità carte (plafond): il limite mensile delle carte di credito. Serve a calcolare le Spese carte attuali = Plafond − Residuo carte.
 Il valore del buono pasto si imposta mese per mese con il pulsante "Parametri del mese".`],
 
-  frasiHome: ['Frasi motivazionali della Home', `Ogni frase ha una soglia in euro.
+  frasiHome: ['Frasi della Home', `Ogni frase ha una soglia in euro.
 • Soglia negativa: è superata quando la Disponibilità è minore della soglia.
 • Soglia positiva o zero: è superata quando la Disponibilità la raggiunge o è maggiore.
 Se più soglie sono superate compare la frase di quella più lontana da zero. Se nessuna soglia è superata, o la frase è vuota, non compare nulla.

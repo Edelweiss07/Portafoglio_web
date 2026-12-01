@@ -98,6 +98,12 @@ export function fogliDati(s, oggi) {
     ['', ''],
     [h('Frasi della Home: Disponibilità da (€)'), h('Frase')],
     ...[...imp.frasi].sort((x, y) => x.soglia - y.soglia).map((f) => [e(f.soglia), f.testo]),
+    ['', ''],
+    [h('Frasi del minimo della proiezione: saldo da (€)'), h('Frase')],
+    ...[...(imp.frasiMinimo || M.FRASI_MINIMO_PREDEFINITE)].sort((x, y) => x.soglia - y.soglia).map((f) => [e(f.soglia), f.testo]),
+    ['', ''],
+    [h('Frasi del massimo della proiezione: saldo da (€)'), h('Frase')],
+    ...[...(imp.frasiMassimo || M.FRASI_MASSIMO_PREDEFINITE)].sort((x, y) => x.soglia - y.soglia).map((f) => [e(f.soglia), f.testo]),
   ];
 
   return [

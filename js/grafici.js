@@ -18,7 +18,8 @@ function card(titolo, sottotitolo, corpo, serie, dopo = '') {
 
 /**
  * serie: [{ nome, colore, valori, tratteggio? }]; evidenzia: [primo, ultimo] indici da evidenziare.
- * marcatori: [{ indice, etichetta, titolo }] punti evidenziati sulla prima serie (con linea verticale);
+ * marcatori: [{ indice, etichetta, titolo, classe? }] punti evidenziati sulla prima serie (con linea verticale;
+ *   classe 'min' / 'max' per il punto più basso e più alto, con il proprio colore);
  * dopo: HTML aggiunto in fondo alla scheda.
  */
 export function graficoLinee(titolo, serie, evidenzia, sottotitolo, marcatori = [], dopo = '') {
@@ -39,13 +40,13 @@ export function graficoLinee(titolo, serie, evidenzia, sottotitolo, marcatori = 
     stroke-linejoin="round" points="${s.valori.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ')}"/>`).join('');
   const validi = marcatori.filter((m) => m.indice != null && m.indice >= 0 && m.indice < n);
   const verticali = validi.map((m) => `<line x1="${x(m.indice).toFixed(1)}" x2="${x(m.indice).toFixed(1)}" y1="0" y2="${H}"
-    class="marcatore-linea" vector-effect="non-scaling-stroke"/>`).join('');
+    class="marcatore-linea${m.classe ? ` ${m.classe}` : ''}" vector-effect="non-scaling-stroke"/>`).join('');
   // i punti sono in HTML sopra il grafico: con preserveAspectRatio="none" un cerchio SVG diventerebbe un'ellisse
   // più punti nello stesso mese si impilano verso l'alto
   const giaQui = {};
   const punti = validi.map((m) => {
     const k = giaQui[m.indice] = (giaQui[m.indice] ?? -1) + 1;
-    return `<span class="marcatore" style="left:${((100 * x(m.indice)) / W).toFixed(2)}%;top:${((100 * y(serie[0].valori[m.indice])) / H).toFixed(2)}%${k ? `;margin-top:-${k * 22}px` : ''}"
+    return `<span class="marcatore${m.classe ? ` ${m.classe}` : ''}" style="left:${((100 * x(m.indice)) / W).toFixed(2)}%;top:${((100 * y(serie[0].valori[m.indice])) / H).toFixed(2)}%${k ? `;margin-top:-${k * 22}px` : ''}"
     title="${esc(m.titolo || '')}">${esc(m.etichetta)}</span>`;
   }).join('');
   const svg = `<div class="area-grafico"><svg class="svg-grafico" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(titolo)}">

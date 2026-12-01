@@ -396,3 +396,35 @@ test('estinzione attivata: residuo pagato e rate risparmiate', () => {
   assert.deepEqual(M.normalizza(JSON.parse(JSON.stringify(M.perBackup(tutte)))).finanziamenti, tutte.finanziamenti);
   assert.deepEqual(M.impostaEstinzione(n, 'piccolo', null), s);
 });
+
+test('minimo e massimo della proiezione', () => {
+  const s = stato();
+  const r = M.proiezione(s);
+  const mm = M.minimoMassimo(r);
+  const valori = r.map((x) => x.saldoContabile);
+  vicino(mm.minimo.valore, Math.min(...valori));
+  vicino(mm.massimo.valore, Math.max(...valori));
+  assert.equal(mm.minimo.chiave, r[valori.indexOf(Math.min(...valori))].chiave);
+  assert.equal(mm.massimo.indice, valori.indexOf(Math.max(...valori)));
+  assert.equal(M.minimoMassimo([]), null);
+  // a parità vale il primo mese
+  const piatte = [{ chiave: '2026-01', ym: { y: 2026, m: 1 }, saldoContabile: 5 }, { chiave: '2026-02', ym: { y: 2026, m: 2 }, saldoContabile: 5 }];
+  assert.equal(M.minimoMassimo(piatte).minimo.chiave, '2026-01');
+  assert.equal(M.minimoMassimo(piatte).massimo.chiave, '2026-01');
+});
+
+test('frasi del minimo e del massimo: predefinite, backup e compilazione', () => {
+  const s = M.normalizza(stato());
+  assert.deepEqual(s.impostazioni.frasiMinimo, M.FRASI_MINIMO_PREDEFINITE);
+  assert.deepEqual(s.impostazioni.frasiMassimo, M.FRASI_MASSIMO_PREDEFINITE);
+  assert.deepEqual(M.vuoto({ y: 2026, m: 1 }).impostazioni.frasiMinimo, M.FRASI_MINIMO_PREDEFINITE);
+  const mie = [{ soglia: 0, testo: 'mai sotto zero' }];
+  s.impostazioni.frasiMinimo = mie;
+  const riletto = M.normalizza(JSON.parse(JSON.stringify(M.perBackup(s))));
+  assert.deepEqual(riletto.impostazioni.frasiMinimo, mie);
+  const rifatto = M.daCompilazione(M.aCompilazione(s, { y: 2026, m: 1 }), { y: 2026, m: 1 });
+  assert.deepEqual(rifatto.impostazioni.frasiMinimo, mie);
+  assert.deepEqual(rifatto.impostazioni.frasiMassimo, M.FRASI_MASSIMO_PREDEFINITE);
+  assert.equal(M.frasePer(-1500, M.FRASI_MINIMO_PREDEFINITE), M.FRASI_MINIMO_PREDEFINITE[0].testo);
+  assert.equal(M.frasePer(400, M.FRASI_MINIMO_PREDEFINITE), M.FRASI_MINIMO_PREDEFINITE[2].testo);
+});
