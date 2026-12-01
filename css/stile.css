@@ -405,3 +405,39 @@ button.mese-testa {
 .chips.piccoli button { padding: 6px 12px; font-size: 0.9rem; }
 .dettaglio-spese { border: 1px solid var(--bordo); border-radius: 12px; padding: 4px 12px; margin: 8px 0; }
 .voce-guidata { margin: 10px auto; }
+
+/* ---------- Minimo e massimo della proiezione ---------- */
+
+.marcatore.min, .marcatore.max { width: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; font-size: 0.66rem; }
+.marcatore.min { background: #e65100; }
+.marcatore.max { background: #1565c0; }
+.svg-grafico .marcatore-linea.min { stroke: #e65100; }
+.svg-grafico .marcatore-linea.max { stroke: #1565c0; }
+.badge-estremo {
+  display: inline-block; margin: 0 6px 8px 0; padding: 3px 10px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; color: #fff;
+}
+.badge-estremo.min { background: #e65100; }
+.badge-estremo.max { background: #1565c0; }
+.scheda.mese.estremo-min { box-shadow: inset 4px 0 0 #e65100; }
+.scheda.mese.estremo-max { box-shadow: inset 4px 0 0 #1565c0; }
+.estremo {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; text-align: left; color: inherit; font: inherit;
+  background: var(--sfondo); border: 1px solid var(--bordo); border-left: 4px solid; border-radius: 12px;
+  padding: 10px 12px; margin: 6px 0;
+}
+.estremo.min { border-left-color: #e65100; }
+.estremo.max { border-left-color: #1565c0; }
+.estremo-testa { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.estremo-etichetta { font-weight: 600; display: flex; flex-direction: column; }
+.estremo.min .estremo-etichetta { color: #e65100; }
+.estremo.max .estremo-etichetta { color: #1565c0; }
+.estremo-etichetta small { font-weight: 400; color: var(--testo-2); font-size: 0.8rem; }
+.estremo-testa strong { font-size: 1.1rem; }
+
+/* ---------- Obiettivi ---------- */
+
+.anteprima-frase { font-size: 0.88rem; background: var(--sfondo); border-radius: 10px; padding: 8px 10px; margin: 6px 0; }
+.anteprima-frase span { font-weight: 600; }
+.anteprima-frase .spento-t { color: var(--testo-2); }
+.gruppo-salvadanaio + .gruppo-salvadanaio { border-top: 1px solid var(--bordo); margin-top: 12px; padding-top: 8px; }
+.gruppo-salvadanaio h4 { margin-top: 6px; }

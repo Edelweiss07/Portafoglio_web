@@ -36,6 +36,22 @@ export const FRASI_SALVADANAIO_PREDEFINITE = [
   { soglia: 100, testo: 'Obiettivo raggiunto! Complimenti.' },
 ];
 
+/** Frasi sul punto più basso della proiezione: la soglia è il Saldo contabile minimo (€). */
+export const FRASI_MINIMO_PREDEFINITE = [
+  { soglia: -1000, testo: 'Nel mese più difficile vai sotto di oltre 1.000 €: rivedi le spese o sposta una voce straordinaria.' },
+  { soglia: -1, testo: 'Nel mese più difficile il saldo va in negativo: prepara un piccolo cuscinetto per quel momento.' },
+  { soglia: 0, testo: 'Il saldo non va mai sotto zero: ottima pianificazione!' },
+  { soglia: 1000, testo: 'Anche nel mese più difficile hai almeno 1.000 € di margine. Continua così.' },
+];
+
+/** Frasi sul punto più alto della proiezione: la soglia è il Saldo contabile massimo (€). */
+export const FRASI_MASSIMO_PREDEFINITE = [
+  { soglia: -1, testo: 'Il saldo resta sempre in negativo: serve rivedere entrate e spese fisse.' },
+  { soglia: 0, testo: 'Ogni euro risparmiato fa salire questo picco: un passo alla volta.' },
+  { soglia: 5000, testo: 'Nel momento migliore superi i 5.000 €: decidi già quanto destinare ai salvadanai.' },
+  { soglia: 10000, testo: 'Il saldo arriva oltre 10.000 €: un ottimo traguardo da proteggere.' },
+];
+
 // ---------- Stati iniziali ----------
 
 export function vuoto(oggi) {
@@ -44,6 +60,7 @@ export function vuoto(oggi) {
     impostazioni: {
       inizioAnno: oggi.y, inizioMese: oggi.m, fineAnno: oggi.y + 3,
       saldoIniziale: 0, plafondCarte: 1600, frasi: clona(FRASI_PREDEFINITE),
+      frasiMinimo: clona(FRASI_MINIMO_PREDEFINITE), frasiMassimo: clona(FRASI_MASSIMO_PREDEFINITE),
     },
     saldoCorrente: { saldo: 0, nonAddebitato: 0, nonAccreditato: 0, buoniResidui: 0, welfare: 0, residuoCarte: 0 },
     voci: [],
@@ -69,7 +86,7 @@ export function eVuoto(s) {
  * Campi facoltativi (presenti quando la compilazione parte da dati esistenti, vedi aCompilazione):
  *  - voci e salvadanai: id (conservato), altriMesi (altri mesi oltre a "mese"), frasi, senzaScadenza;
  *  - finanziamenti: [{ id?, nome, residuo, rata }]; senza elenco valgono residuo e rata (uno solo);
- *  - frasi: frasi della Home;
+ *  - frasi, frasiMinimo, frasiMassimo: frasi della Home e del minimo / massimo della proiezione;
  *  - mesiPrecedenti: valori inseriti mese per mese, conservati per i mesi successivi all'inizio.
  */
 export function daCompilazione(r, oggi) {
@@ -82,6 +99,8 @@ export function daCompilazione(r, oggi) {
     saldoIniziale: r.saldoIniziale || 0, plafondCarte: r.plafond || 0,
   };
   if (Array.isArray(r.frasi)) s.impostazioni.frasi = clona(r.frasi);
+  if (Array.isArray(r.frasiMinimo)) s.impostazioni.frasiMinimo = clona(r.frasiMinimo);
+  if (Array.isArray(r.frasiMassimo)) s.impostazioni.frasiMassimo = clona(r.frasiMassimo);
   s.saldoCorrente = {
     saldo: r.corrente?.saldo || 0, nonAddebitato: r.corrente?.nonAddebitato || 0,
     nonAccreditato: r.corrente?.nonAccreditato || 0, buoniResidui: r.corrente?.buoniResidui || 0,
@@ -217,7 +236,8 @@ export function aCompilazione(s, oggi) {
     entrate: primo?.entrate ?? 0, spese: primo?.spese ?? 0, valoreBuono: primo?.valoreBuono ?? 0,
     corrente: { ...s.saldoCorrente }, plafond: imp.plafondCarte,
     periodiche, straordinarie, salvadanai,
-    frasi: clona(imp.frasi), mesiPrecedenti: clona(s.mesi),
+    frasi: clona(imp.frasi), frasiMinimo: clona(imp.frasiMinimo || FRASI_MINIMO_PREDEFINITE), frasiMassimo: clona(imp.frasiMassimo || FRASI_MASSIMO_PREDEFINITE),
+    mesiPrecedenti: clona(s.mesi),
   };
 }
 
@@ -457,6 +477,22 @@ export function frasePer(valore, frasi) {
   }
   const testo = scelta?.testo?.trim();
   return testo ? scelta.testo : null;
+}
+
+/**
+ * Punto più basso e più alto del Saldo contabile in tutta la proiezione.
+ * A parità di valore vale il primo mese. Restituisce null se la proiezione è vuota.
+ */
+export function minimoMassimo(righe) {
+  if (!righe?.length) return null;
+  let iMin = 0;
+  let iMax = 0;
+  righe.forEach((r, i) => {
+    if (r.saldoContabile < righe[iMin].saldoContabile) iMin = i;
+    if (r.saldoContabile > righe[iMax].saldoContabile) iMax = i;
+  });
+  const punto = (i) => ({ indice: i, chiave: righe[i].chiave, ym: righe[i].ym, valore: righe[i].saldoContabile });
+  return { minimo: punto(iMin), massimo: punto(iMax) };
 }
 
 /** Avanzamento di un salvadanaio verso l'obiettivo; null se non ha obiettivo. */
@@ -792,6 +828,9 @@ export function normalizza(o) {
       inizioAnno, inizioMese, fineAnno: num(i.fineAnno, inizioAnno),
       saldoIniziale: num(i.saldoIniziale),
       plafondCarte: num(i.plafondCarte), frasi: Array.isArray(i.frasi) ? i.frasi : clona(FRASI_PREDEFINITE),
+      // non esistono nell'app Android né nei backup precedenti: si parte dalle predefinite
+      frasiMinimo: Array.isArray(i.frasiMinimo) ? i.frasiMinimo : clona(FRASI_MINIMO_PREDEFINITE),
+      frasiMassimo: Array.isArray(i.frasiMassimo) ? i.frasiMassimo : clona(FRASI_MASSIMO_PREDEFINITE),
     },
     saldoCorrente: {
       saldo: num(c.saldo), nonAddebitato: num(c.nonAddebitato), nonAccreditato: num(c.nonAccreditato),

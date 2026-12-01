@@ -12,12 +12,18 @@ Voci periodiche e straordinarie, Salvadanai con obiettivi, frasi motivazionali, 
   (voci, salvadanai, frasi e valori inseriti mese per mese restano). Non ci sono più dati di esempio.
 - **Richiesta di backup a ogni avvio**, con la spiegazione dei rischi di perdere i dati.
 - **Esportazione in Excel** (.xlsx) con 5 fogli: Home, Proiezione, Voci, Salvadanai, Impostazioni.
+- **Minimo e massimo della proiezione**: nella scheda Proiezione il mese con il Saldo contabile più basso
+  e quello con il più alto di tutto il periodo sono segnati sul grafico (Min / Max), hanno un'etichetta
+  nell'elenco dei mesi e una scheda dedicata con la frase motivazionale; toccandoli si apre quel mese.
+- **Scheda Obiettivi**: un unico posto per le frasi motivazionali della Home, dei salvadanai e del
+  minimo e massimo della proiezione, con l'anteprima della frase che compare adesso.
 - **Scelta di dove salvare** a ogni esportazione (backup ed Excel): su computer la finestra "Salva con nome",
   che parte da Download (Chrome ed Edge); su telefono il menu Condividi (Salva su File, Drive, e-mail…).
   Se il browser non permette nessuna delle due, il file va nella cartella Download.
 
 I dati restano **solo sul dispositivo** (memoria del browser). Il formato di backup è lo stesso dell'app
-Android: un backup esportato da una delle due si importa nell'altra. I finanziamenti multipli sono
+Android: un backup esportato da una delle due si importa nell'altra (le frasi del minimo e del massimo
+esistono solo nella web app: importando un backup che non le ha si parte da quelle predefinite). I finanziamenti multipli sono
 salvati come elenco; nel file ci sono anche residuo e rata totali, così l'app Android calcola lo stesso residuo.
 
 ## Pubblicarla con GitHub Pages (account gratuito)
@@ -65,6 +71,7 @@ un backup. Salva il file in un posto sicuro (File, iCloud Drive, Google Drive, e
   (le rate sono già comprese nelle Spese fisse e non toccano il Saldo contabile)
 - Estinzione: per ogni finanziamento, dal residuo più basso al più alto, il primo mese da cui pagando il
   residuo il Saldo contabile (tolti i finanziamenti già estinti) resta ≥ 0 fino alla fine della proiezione
+- Minimo / massimo = Saldo contabile più basso / più alto di tutta la proiezione (a parità, il primo mese)
 - Frasi: soglia negativa superata se il valore è minore; soglia positiva o zero se il valore è uguale o maggiore;
   vale la soglia superata più lontana da zero
 - Saldo al netto dei salvadanai = Saldo contabile − somma dei salvadanai

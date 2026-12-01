@@ -292,7 +292,7 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
             <p class="nota">Confronta i soldi di oggi con quelli previsti per la fine del mese: se lo stipendio o alcune spese devono ancora arrivare, a metà mese può essere negativa senza che ci sia un problema.</p>` : ''}
         </section>
         ${avvisi.map((a) => `<p class="avvertenza">${esc(a)}</p>`).join('')}
-        ${consiglio('Dopo la creazione: aggiorna i "Dati correnti" in Home ogni settimana, esporta un backup dalle Impostazioni e usa i pulsanti ⓘ per le spiegazioni di ogni scheda. Le frasi motivazionali sono già pronte e si modificano in Impostazioni.')}`;
+        ${consiglio('Dopo la creazione: aggiorna i "Dati correnti" in Home ogni settimana, esporta un backup dalle Impostazioni e usa i pulsanti ⓘ per le spiegazioni di ogni scheda. Le frasi motivazionali sono già pronte e si modificano nella scheda Obiettivi.')}`;
       },
       avanti: 'Crea il mio Portafoglio',
     },
