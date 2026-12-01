@@ -11,7 +11,7 @@ import {
   sezione, testoHtml,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.4.0';
+export const VERSIONE_APP = '1.4.1';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -42,7 +42,12 @@ const ui = {
   chiusura: null,
   // mesi aperti nella Proiezione: all'apertura della scheda sono tutti chiusi
   mesiAperti: new Set(),
+  // schede espandibili aperte (salvadanai, sezioni di Obiettivi): all'avvio sono tutte chiuse
+  aperte: new Set(),
 };
+
+const espandi = (chiave, riassunto = '') => ({ chiave, aperta: ui.aperte.has(chiave), riassunto });
+const nFrasi = (frasi) => { const n = (frasi || []).length; return `${n} ${n === 1 ? 'frase' : 'frasi'}`; };
 
 function salva() {
   try {
@@ -675,10 +680,16 @@ function paginaSalvadanai() {
       ${stato.salvadanai.map((sv, k) => {
         const a = M.avanzamento(stato, righe, sv.id, oggi());
         const impostati = new Set(Object.entries(stato.mesi).filter(([, m]) => m.salvadanai && sv.id in m.salvadanai).map(([kk]) => kk));
-        return `<section class="scheda salvadanaio">
-          <div class="mese-testa"><h3><i class="pallino" style="background:${COLORI.palette[k % COLORI.palette.length]}"></i>${esc(sv.nome)}</h3>
-            <strong>${ultimo ? euro(ultimo.salvadanai[sv.id] ?? 0) : ''}</strong>
+        const chiave = `salv:${sv.id}`;
+        const aperta = ui.aperte.has(chiave);
+        const riassunto = a ? `${Math.round(a.percentuale)}% di ${euro(a.obiettivo)}` : `Saldo a fine ${anno}`;
+        return `<section class="scheda salvadanaio espandibile${aperta ? ' aperta' : ''}">
+          <div class="mese-testa">
+            <button type="button" class="scheda-toggle" data-espandi="${esc(chiave)}" aria-expanded="${aperta}">
+              <span class="toggle-testi"><h3><i class="pallino" style="background:${COLORI.palette[k % COLORI.palette.length]}"></i>${esc(sv.nome)}</h3><small>${esc(riassunto)}</small></span>
+              <strong>${ultimo ? euro(ultimo.salvadanai[sv.id] ?? 0) : ''}</strong><span class="freccia">${ICONE.giu}</span></button>
             <button type="button" class="icona-btn" data-modifica-salv="${esc(sv.id)}" aria-label="Modifica nome e obiettivo">${ICONE.matita}</button></div>
+          <div class="scheda-corpo"${aperta ? '' : ' hidden'}>
           ${ultimo ? `<p class="calc piccolo">Saldo netto salvadanaio ${esc(sv.nome)} a fine ${anno}: ${euro(ultimo.saldoNettoSalvadanai[sv.id] ?? 0)}</p>` : ''}
           ${a ? avanzamentoHtml(sv, a, false) : '<p class="nota">Nessun obiettivo: tocca la matita per impostarne uno.</p>'}
           <div class="celle-mesi">${NOMI_MESI.map((n, i) => {
@@ -687,6 +698,7 @@ function paginaSalvadanai() {
             return `<button type="button" class="${impostati.has(kk) ? 'impostato' : ''}" ${r ? `data-valore-salv="${esc(sv.id)}" data-mese="${kk}"` : 'disabled'}>
               <span>${n}</span><span>${r ? euro(r.salvadanai[sv.id] ?? 0) : '—'}</span></button>`;
           }).join('')}</div>
+          </div>
         </section>`;
       }).join('')}
     </div>`;
@@ -783,14 +795,17 @@ function paginaImpostazioni() {
   return `<div class="contenuto">
     ${sezione('Voci', `<p class="nota">Spese ed entrate che non arrivano ogni mese: ${nPer} ${nPer === 1 ? 'periodica' : 'periodiche'}, ${nExtra} ${nExtra === 1 ? 'straordinaria' : 'straordinarie'}.</p>
       <button type="button" class="btn btn-contorno pieno" data-pagina="voci">${ICONE.lista}Gestisci le voci</button>`, { info: 'voci' })}
-    ${sezione('Periodo della proiezione', `<div class="due-colonne">${campo('Mese inizio', i.inizioMese, 'data-imp="inizioMese"')}${campo('Anno inizio', i.inizioAnno, 'data-imp="inizioAnno"')}</div>
-      ${campo('Ultimo anno', i.fineAnno, 'data-imp="fineAnno"')}`, { info: 'periodo' })}
-    ${sezione("Valori di partenza (fine del mese prima dell'inizio)", `${campo('Saldo contabile iniziale', i.saldoIniziale, 'data-imp="saldoIniziale"')}`, { info: 'valoriPartenza' })}
+    ${sezione('Periodo, valori di partenza e parametri', `<h4>Periodo della proiezione</h4>
+      <div class="due-colonne">${campo('Mese inizio', i.inizioMese, 'data-imp="inizioMese"')}${campo('Anno inizio', i.inizioAnno, 'data-imp="inizioAnno"')}</div>
+      ${campo('Ultimo anno', i.fineAnno, 'data-imp="fineAnno"')}
+      <h4>Valori di partenza</h4>
+      ${campo('Saldo contabile iniziale', i.saldoIniziale, 'data-imp="saldoIniziale"', "Alla fine del mese prima dell'inizio")}
+      <h4>Parametri</h4>
+      ${campo('Disponibilità carte (plafond)', i.plafondCarte, 'data-imp="plafondCarte"')}`, { info: 'datiGenerali' })}
     ${sezione('Finanziamenti', `${finanziamenti().length ? finanziamenti().map((f) => `<button type="button" class="riga-finanziamento" data-modifica-fin="${esc(f.id)}">
         <span><strong>${esc(f.nome)}</strong><small>Residuo iniziale ${euro(f.residuo)} · rata ${euro(f.rata)} al mese</small></span>${ICONE.matita}</button>`).join('')
     : '<p class="nota">Nessun finanziamento. Aggiungi prestiti e acquisti a rate per vedere il debito residuo e quando puoi estinguerli.</p>'}
       <button type="button" class="btn btn-contorno pieno" data-azione="nuovo-finanziamento">${ICONE.piu}Nuovo finanziamento</button>`, { info: 'finanziamenti' })}
-    ${sezione('Parametri', campo('Disponibilità carte (plafond)', i.plafondCarte, 'data-imp="plafondCarte"'), { info: 'parametri' })}
     ${sezione('Backup ed esportazione', `<p class="nota">${esc(ultimoBackupTxt())}</p>
       <button type="button" class="btn btn-primario pieno" data-azione="esporta-backup">Esporta backup</button>
       <button type="button" class="btn btn-contorno pieno" data-azione="importa-backup">Importa backup</button>
@@ -864,20 +879,27 @@ function paginaObiettivi() {
   const { g, mm, r } = gruppiFrasi();
   const salv = stato.salvadanai.map((sv) => {
     const a = M.avanzamento(stato, righe, sv.id, oggi());
-    return `<div class="gruppo-salvadanaio"><h4>${esc(sv.nome)}</h4>
+    const chiave = `ob:salv:${sv.id}`;
+    const aperta = ui.aperte.has(chiave);
+    return `<div class="gruppo-salvadanaio espandibile${aperta ? ' aperta' : ''}">
+      <button type="button" class="scheda-toggle" data-espandi="${esc(chiave)}" aria-expanded="${aperta}">
+        <span class="toggle-testi"><h4>${esc(sv.nome)}</h4><small>${a ? `${Math.round(a.percentuale)}% di ${euro(a.obiettivo)}` : 'Nessun obiettivo'} · ${nFrasi(sv.frasi)}</small></span>
+        <span class="freccia">${ICONE.giu}</span></button>
+      <div class="scheda-corpo"${aperta ? '' : ' hidden'}>
       <p class="nota">${a ? `Obiettivo ${euro(a.obiettivo)} · ${Math.round(a.percentuale)}% raggiunto` : 'Nessun obiettivo: le frasi compaiono quando imposti un obiettivo nella scheda Salvadanai (matita).'}</p>
-      ${editorGruppo(`salv:${sv.id}`, g[`salv:${sv.id}`])}</div>`;
+      ${editorGruppo(`salv:${sv.id}`, g[`salv:${sv.id}`])}</div></div>`;
   }).join('');
   return `<div class="contenuto">
     <p class="nota">Qui scegli le frasi che ti accompagnano verso i tuoi obiettivi: ognuna compare quando il valore supera la sua soglia.</p>
     ${sezione('Frasi della Home', `<p class="nota">Soglia in euro sulla Disponibilità del mese${r.disponibilita != null ? ` (adesso ${euro(r.disponibilita)})` : ''}. Soglia negativa: la frase compare quando la Disponibilità scende sotto la soglia. Soglia positiva (o zero): compare quando la raggiunge o la supera. Se più soglie sono superate vale quella più lontana da zero.</p>
-      ${editorGruppo('home', g.home)}`, { info: 'frasiHome' })}
+      ${editorGruppo('home', g.home)}`, { info: 'frasiHome', espandibile: espandi('ob:home', nFrasi(stato.impostazioni.frasi)) })}
     ${sezione('Frasi dei salvadanai', `<p class="nota">Soglia in percentuale dell'obiettivo raggiunta: compare la frase della soglia più alta raggiunta.</p>
-      ${salv || '<p class="nota">Nessun salvadanaio: aggiungine uno nella scheda Salvadanai.</p>'}`, { info: 'frasiSalvadanai' })}
+      ${salv || '<p class="nota">Nessun salvadanaio: aggiungine uno nella scheda Salvadanai.</p>'}`,
+    { info: 'frasiSalvadanai', espandibile: espandi('ob:salv', `${stato.salvadanai.length} ${stato.salvadanai.length === 1 ? 'salvadanaio' : 'salvadanai'}`) })}
     ${sezione('Frasi del minimo della proiezione', `<p class="nota">Soglia in euro sul Saldo contabile più basso di tutta la proiezione${mm ? ` (adesso ${euro(mm.minimo.valore)} a ${meseTxt(mm.minimo.ym).toLowerCase()})` : ''}. Le regole delle soglie sono le stesse della Home.</p>
-      ${editorGruppo('minimo', g.minimo)}`, { info: 'frasiMinMax' })}
+      ${editorGruppo('minimo', g.minimo)}`, { info: 'frasiMinMax', espandibile: espandi('ob:min', `${mm ? `Adesso ${euro(mm.minimo.valore)} · ` : ''}${nFrasi(stato.impostazioni.frasiMinimo)}`) })}
     ${sezione('Frasi del massimo della proiezione', `<p class="nota">Soglia in euro sul Saldo contabile più alto di tutta la proiezione${mm ? ` (adesso ${euro(mm.massimo.valore)} a ${meseTxt(mm.massimo.ym).toLowerCase()})` : ''}. Le regole delle soglie sono le stesse della Home.</p>
-      ${editorGruppo('massimo', g.massimo)}`, { info: 'frasiMinMax' })}
+      ${editorGruppo('massimo', g.massimo)}`, { info: 'frasiMinMax', espandibile: espandi('ob:max', `${mm ? `Adesso ${euro(mm.massimo.valore)} · ` : ''}${nFrasi(stato.impostazioni.frasiMassimo)}`) })}
   </div>`;
 }
 
@@ -888,10 +910,9 @@ function collegaObiettivi() {
     const editor = box.querySelector('[data-editor]');
     const gr0 = gruppo();
     collegaEditorFrasi(editor, () => gruppo().leggi(), (nuove, ridisegna) => {
-      const gr = gruppo();
-      aggiorna(gr.scrivi(nuove), false);
-      if (ridisegna) editor.innerHTML = editorFrasi(nuove, gr.soglia);
-      box.querySelector('[data-anteprima]').innerHTML = anteprima(gruppo().ora());
+      // aggiunta, eliminazione o predefinite: si ridisegna la pagina (anche i riassunti); le schede aperte restano aperte
+      aggiorna(gruppo().scrivi(nuove), ridisegna);
+      if (!ridisegna) box.querySelector('[data-anteprima]').innerHTML = anteprima(gruppo().ora());
     }, gr0.predefinite, gr0.passo);
   });
 }
@@ -1090,6 +1111,19 @@ document.addEventListener('click', (ev) => {
     const k = f.estinzione && !t.hasAttribute('data-sposta') ? null : t.dataset.mese;
     aggiorna(M.impostaEstinzione(stato, f.id, k));
     avviso(k ? `Proiezione ricalcolata: ${f.nome} estinto a ${meseTxt(M.parseChiave(k)).toLowerCase()}` : `Estinzione di ${f.nome} tolta dalla proiezione`);
+    return;
+  }
+  if (t.dataset.espandi) {
+    const k = t.dataset.espandi;
+    const aperta = !ui.aperte.has(k);
+    if (aperta) ui.aperte.add(k); else ui.aperte.delete(k);
+    // la stessa scheda può comparire in più anni (pager dei Salvadanai): si aggiornano tutte
+    vista.querySelectorAll(`[data-espandi="${CSS.escape(k)}"]`).forEach((b) => {
+      const box = b.closest('.espandibile');
+      b.setAttribute('aria-expanded', aperta);
+      box.classList.toggle('aperta', aperta);
+      box.querySelector(':scope > .scheda-corpo').hidden = !aperta;
+    });
     return;
   }
   if (t.dataset.vaiMese) { vaiAMese(t.dataset.vaiMese); return; }
