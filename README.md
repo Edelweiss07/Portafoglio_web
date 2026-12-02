@@ -23,7 +23,10 @@ Voci periodiche e straordinarie, Salvadanai con obiettivi, frasi motivazionali, 
 
 I dati restano **solo sul dispositivo** (memoria del browser). Il formato di backup è lo stesso dell'app
 Android: un backup esportato da una delle due si importa nell'altra (le frasi del minimo e del massimo
-esistono solo nella web app: importando un backup che non le ha si parte da quelle predefinite). I finanziamenti multipli sono
+esistono solo nella web app: importando un backup che non le ha si parte da quelle predefinite). Crediti e Debiti
+vanno nel backup come elenchi e, per l'app Android, anche come totali "Non accreditato" / "Non addebitato";
+importando un backup che ha solo quei totali diventano una voce di Crediti / Debiti. Buoni pasto e welfare
+non esistono più nella web app e vengono ignorati. I finanziamenti multipli sono
 salvati come elenco; nel file ci sono anche residuo e rata totali, così l'app Android calcola lo stesso residuo.
 
 ## Pubblicarla con GitHub Pages (account gratuito)
@@ -77,10 +80,8 @@ un backup. Salva il file in un posto sicuro (File, iCloud Drive, Google Drive, e
 - Saldo al netto dei salvadanai = Saldo contabile − somma dei salvadanai
 - Saldo al netto dei finanziamenti = Saldo contabile − Residuo finanziamenti
 - Saldo netto totale = Saldo contabile − somma dei salvadanai − Residuo finanziamenti
-- Saldo buoni = Buoni residui × Valore buono pasto del mese
-- Saldo netto = Saldo corrente − Non addebitato + Non accreditato
-- Buoni pasto e welfare sono un portafoglio separato (sezione dedicata in Home), fuori da Saldo netto e Disponibilità:
-  Totale buoni e welfare = Saldo buoni + Welfare
+- Saldo netto = Saldo corrente − Debiti totali + Crediti totali
+- Crediti e Debiti sono elenchi di voci in Home (importo + breve commento); i totali sono la somma delle voci
 - Spese carte attuali = Plafond − Residuo carte
 - Saldo disponibile = Saldo netto − Spese carte attuali
 - Disponibilità = Saldo disponibile − Target saldo (Saldo contabile previsto per il mese corrente)

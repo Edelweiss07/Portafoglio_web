@@ -31,7 +31,7 @@ export const INFO = {
 1. Aggiorna i "Dati correnti" guardando conto e carte.
 2. Leggi la Disponibilità nella scheda "Target del mese": se è positiva sei avanti rispetto al piano, se è negativa sei indietro.
 3. Se hai salvadanai con un obiettivo, ne vedi l'avanzamento.
-4. Buoni pasto e welfare hanno una sezione a parte: sono un portafoglio separato e non entrano nella Disponibilità.
+4. In Crediti e Debiti segni i soldi che devi ricevere o pagare: entrano nel Saldo netto.
 
 A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.
 
@@ -50,23 +50,28 @@ ${GRASSETTO}`],
 
   datiCorrenti: ['Dati correnti', `Da aggiornare a mano, idealmente una volta a settimana e sempre a fine mese.
 • Saldo corrente: il saldo del conto oggi.
-• Non addebitato: spese già fatte ma non ancora uscite dal conto (es. addebiti in arrivo).
-• Non accreditato: entrate già certe ma non ancora arrivate sul conto (es. rimborsi).
 • Residuo carte: quanto puoi ancora spendere sulle carte di credito questo mese.
 
-Il plafond delle carte si imposta in Impostazioni. Buoni pasto e welfare si aggiornano nella loro sezione.`],
+Il plafond delle carte si imposta in Impostazioni. I soldi che devi ricevere o pagare si inseriscono nelle sezioni Crediti e Debiti.`],
 
-  calcoli: ['Calcoli', `• Saldo netto = Saldo corrente − Non addebitato + Non accreditato.
-• Spese carte attuali = Disponibilità carte (plafond) − Residuo carte.
-• Saldo disponibile = Saldo netto − Spese carte attuali.
+  crediti: ['Crediti', `Soldi che devi ricevere e che non sono ancora sul conto: un rimborso, uno stipendio già certo, un prestito fatto a qualcuno.
+• Tocca "+ Aggiungi credito" per una nuova voce: scrivi l'importo e, a lato, un breve commento per ricordarti di cosa si tratta.
+• Il cestino elimina la voce. Quando il credito arriva sul conto, eliminalo e aggiorna il Saldo corrente.
+• Crediti totali = somma di tutte le voci. Si aggiunge al Saldo netto.
 
 ${GRASSETTO}`],
 
-  buoniWelfare: ['Buoni pasto e welfare', `Un portafoglio separato dal conto: non entra nel Saldo netto, nel Saldo disponibile né nella Disponibilità.
-• Buoni residui: numero di buoni pasto che hai ancora.
-• Welfare: credito welfare aziendale ancora disponibile.
-• Saldo buoni = Buoni residui × Valore buono pasto del mese (modificabile con "Parametri del mese").
-• Totale buoni e welfare = Saldo buoni + Welfare.
+  debiti: ['Debiti', `Soldi che devi ancora pagare e che non sono ancora usciti dal conto: un addebito in arrivo, un bonifico da fare, un prestito da restituire.
+• Tocca "+ Aggiungi debito" per una nuova voce: scrivi l'importo (positivo) e, a lato, un breve commento.
+• Il cestino elimina la voce. Quando il debito esce dal conto, eliminalo e aggiorna il Saldo corrente.
+• Debiti totali = somma di tutte le voci. Si toglie dal Saldo netto.
+Le spese con le carte di credito non vanno qui: si contano con il Residuo carte.
+
+${GRASSETTO}`],
+
+  calcoli: ['Calcoli', `• Saldo netto = Saldo corrente − Debiti totali + Crediti totali.
+• Spese carte attuali = Disponibilità carte (plafond) − Residuo carte.
+• Saldo disponibile = Saldo netto − Spese carte attuali.
 
 ${GRASSETTO}`],
 
@@ -85,7 +90,6 @@ Ogni mese mostra in evidenza il Saldo contabile previsto; tocca il mese per apri
 
 Nei dettagli di ogni mese il pulsante "Parametri del mese" apre i campi da compilare:
 • Entrate nette e Spese fisse: valgono anche per i mesi seguenti; l'app ti chiede fin dove applicare la modifica.
-• Valore buono pasto: come sopra.
 • Rata di ogni finanziamento: vale anche per i mesi seguenti.
 
 Formule:
@@ -202,8 +206,7 @@ Valori di partenza (alla fine del mese prima dell'inizio della proiezione)
 Esempio: se la proiezione inizia a gennaio, inserisci il saldo al 31 dicembre. Il debito residuo di prestiti e finanziamenti si inserisce nella sezione Finanziamenti, uno per uno.
 
 Parametri
-• Disponibilità carte (plafond): il limite mensile delle carte di credito. Serve a calcolare le Spese carte attuali = Plafond − Residuo carte.
-Il valore del buono pasto si imposta mese per mese con il pulsante "Parametri del mese".`],
+• Disponibilità carte (plafond): il limite mensile delle carte di credito. Serve a calcolare le Spese carte attuali = Plafond − Residuo carte.`],
   frasiHome: ['Frasi della Home', `Ogni frase ha una soglia in euro.
 • Soglia negativa: è superata quando la Disponibilità è minore della soglia.
 • Soglia positiva o zero: è superata quando la Disponibilità la raggiunge o è maggiore.

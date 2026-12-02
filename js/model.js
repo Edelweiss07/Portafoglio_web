@@ -62,7 +62,7 @@ export function vuoto(oggi) {
       saldoIniziale: 0, plafondCarte: 1600, frasi: clona(FRASI_PREDEFINITE),
       frasiMinimo: clona(FRASI_MINIMO_PREDEFINITE), frasiMassimo: clona(FRASI_MASSIMO_PREDEFINITE),
     },
-    saldoCorrente: { saldo: 0, nonAddebitato: 0, nonAccreditato: 0, buoniResidui: 0, welfare: 0, residuoCarte: 0 },
+    saldoCorrente: { saldo: 0, residuoCarte: 0, crediti: [], debiti: [] },
     voci: [],
     finanziamenti: [],
     salvadanai: [],
@@ -77,7 +77,7 @@ export function eVuoto(s) {
   const c = s.saldoCorrente;
   return !s.voci.length && !s.salvadanai.length && !(s.finanziamenti || []).length && !Object.keys(s.mesi).length &&
     !s.impostazioni.saldoIniziale &&
-    Object.values(c).every((v) => !v);
+    Object.values(c).every((v) => (Array.isArray(v) ? !v.length : !v));
 }
 
 /**
@@ -102,9 +102,9 @@ export function daCompilazione(r, oggi) {
   if (Array.isArray(r.frasiMinimo)) s.impostazioni.frasiMinimo = clona(r.frasiMinimo);
   if (Array.isArray(r.frasiMassimo)) s.impostazioni.frasiMassimo = clona(r.frasiMassimo);
   s.saldoCorrente = {
-    saldo: r.corrente?.saldo || 0, nonAddebitato: r.corrente?.nonAddebitato || 0,
-    nonAccreditato: r.corrente?.nonAccreditato || 0, buoniResidui: r.corrente?.buoniResidui || 0,
-    welfare: r.corrente?.welfare || 0, residuoCarte: r.corrente?.residuoCarte || 0,
+    saldo: r.corrente?.saldo || 0, residuoCarte: r.corrente?.residuoCarte || 0,
+    crediti: elencoDaTotale(r.corrente?.crediti, r.corrente?.creditiElenco, 'Credito'),
+    debiti: elencoDaTotale(r.corrente?.debiti, r.corrente?.debitiElenco, 'Debito'),
   };
   // id: quelli esistenti restano, i nuovi non devono coincidere con nessuno di loro
   const elencoFin = Array.isArray(r.finanziamenti) ? r.finanziamenti
@@ -139,7 +139,6 @@ export function daCompilazione(r, oggi) {
   const primo = { extra: 0 };
   if (r.entrate) primo.entrate = r.entrate;
   if (r.spese) primo.spese = r.spese;
-  if (r.valoreBuono) primo.valoreBuono = r.valoreBuono;
   for (const f of elencoFin) {
     if (!(f.residuo > 0) && !f.rata && !f.nome?.trim()) continue;
     s.finanziamenti.push({
@@ -233,8 +232,14 @@ export function aCompilazione(s, oggi) {
   return {
     inizio, anni: Math.max(1, imp.fineAnno - imp.inizioAnno),
     saldoIniziale: imp.saldoIniziale, finanziamenti,
-    entrate: primo?.entrate ?? 0, spese: primo?.spese ?? 0, valoreBuono: primo?.valoreBuono ?? 0,
-    corrente: { ...s.saldoCorrente }, plafond: imp.plafondCarte,
+    entrate: primo?.entrate ?? 0, spese: primo?.spese ?? 0,
+    corrente: {
+      saldo: s.saldoCorrente.saldo, residuoCarte: s.saldoCorrente.residuoCarte,
+      // nella compilazione guidata si scrive solo il totale; l'elenco resta se il totale non cambia
+      crediti: totaleVoci(s.saldoCorrente.crediti), creditiElenco: clona(s.saldoCorrente.crediti || []),
+      debiti: totaleVoci(s.saldoCorrente.debiti), debitiElenco: clona(s.saldoCorrente.debiti || []),
+    },
+    plafond: imp.plafondCarte,
     periodiche, straordinarie, salvadanai,
     frasi: clona(imp.frasi), frasiMinimo: clona(imp.frasiMinimo || FRASI_MINIMO_PREDEFINITE), frasiMassimo: clona(imp.frasiMassimo || FRASI_MASSIMO_PREDEFINITE),
     mesiPrecedenti: clona(s.mesi),
@@ -243,7 +248,7 @@ export function aCompilazione(s, oggi) {
 
 // ---------- Mesi inseriti a mano ----------
 
-const CAMPI_TRASCINATI = ['entrate', 'spese', 'valoreBuono'];
+const CAMPI_TRASCINATI = ['entrate', 'spese'];
 
 export function meseVuoto(m) {
   if (!m) return true;
@@ -277,7 +282,7 @@ export function proiezione(s) {
   const fine = { y: imp.fineAnno, m: 12 };
   const idSalv = s.salvadanai.map((x) => x.id);
   const fin = s.finanziamenti || [];
-  const v = { entrate: 0, spese: 0, valoreBuono: 0 };
+  const v = { entrate: 0, spese: 0 };
   const salv = {};
   const rate = Object.fromEntries(fin.map((f) => [f.id, f.rata || 0]));
   const residui = Object.fromEntries(fin.map((f) => [f.id, Math.max(0, f.residuo || 0)]));
@@ -348,7 +353,7 @@ export function proiezione(s) {
     }
     righe.push({
       ym, chiave: k,
-      entrate: v.entrate, spese: v.spese, utile, valoreBuono: v.valoreBuono,
+      entrate: v.entrate, spese: v.spese, utile,
       extraManuale, extraVoci, extra: extraManuale + extraVoci, periodico,
       saldoContabile: saldo,
       rata, residuoFinanziamenti: residuo, finanziamenti, estinzione, rateRisparmiate,
@@ -413,21 +418,48 @@ export function estinzioni(s, righe, oggi) {
 
 // ---------- Home ----------
 
+/** Somma degli importi di un elenco di Crediti o di Debiti. */
+export function totaleVoci(elenco) {
+  return (elenco || []).reduce((a, x) => a + (Number(x.importo) || 0), 0);
+}
+
+/** Un credito o debito vuoto, con un id diverso da quelli dell'elenco. */
+export function nuovaVoceCD(elenco, prefisso) {
+  const usati = new Set((elenco || []).map((x) => x.id));
+  let n = (elenco || []).length + 1;
+  while (usati.has(`${prefisso}${n}`)) n++;
+  return { id: `${prefisso}${n}`, importo: 0, nota: '' };
+}
+
+/** Elenco dei crediti / debiti dalla compilazione guidata: l'elenco precedente se il totale è lo stesso, altrimenti una voce sola. */
+function elencoDaTotale(totale, elenco, nota) {
+  const t = Number(totale) || 0;
+  if (Array.isArray(elenco) && Math.abs(totaleVoci(elenco) - t) < 0.005) return clona(elenco);
+  return t ? [{ id: nota[0].toLowerCase() + '1', importo: t, nota }] : [];
+}
+
+/** Elenco di crediti o debiti da un backup: voci valide, importi numerici e note brevi. */
+function normalizzaVociCD(elenco, prefisso) {
+  const usati = new Set();
+  return elenco.filter((x) => x && typeof x === 'object').map((x, i) => {
+    let id = String(x.id || `${prefisso}${i + 1}`);
+    while (usati.has(id)) id += '_';
+    usati.add(id);
+    return { id, importo: num(x.importo), nota: String(x.nota ?? '') };
+  });
+}
+
 export function riepilogo(s, mese, righe = proiezione(s)) {
   const c = s.saldoCorrente;
   const riga = righe.find((r) => stessoMese(r.ym, mese));
-  const valoreBuono = riga?.valoreBuono ??
-    [...righe].reverse().find((r) => indice(r.ym) <= indice(mese))?.valoreBuono ??
-    righe[0]?.valoreBuono ?? 0;
-  // buoni pasto e welfare sono un portafoglio separato: non entrano nel Saldo netto
-  const saldoBuoni = c.buoniResidui * valoreBuono;
-  const totaleBuoniWelfare = saldoBuoni + c.welfare;
-  const saldoNetto = c.saldo - c.nonAddebitato + c.nonAccreditato;
+  const crediti = totaleVoci(c.crediti);
+  const debiti = totaleVoci(c.debiti);
+  const saldoNetto = c.saldo - debiti + crediti;
   const speseCarte = s.impostazioni.plafondCarte - c.residuoCarte;
   const target = riga ? riga.saldoContabile : null;
   const saldoDisponibile = saldoNetto - speseCarte;
   return {
-    mese, valoreBuono, saldoBuoni, welfare: c.welfare, totaleBuoniWelfare, saldoNetto, speseCarte, target, saldoDisponibile,
+    mese, crediti, debiti, saldoNetto, speseCarte, target, saldoDisponibile,
     disponibilita: target == null ? null : saldoDisponibile - target,
   };
 }
@@ -522,7 +554,7 @@ export function avanzamento(s, righe, id, oggi) {
 // ---------- Modifiche ----------
 
 /**
- * Imposta entrate / spese / valoreBuono di un mese.
+ * Imposta entrate / spese di un mese.
  * applica: 'SOLO_MESE' | 'FINO_PROSSIMA' | 'TUTTI'
  */
 export function impostaCampi(s, ym, valori, applica) {
@@ -799,7 +831,6 @@ export function normalizza(o) {
     const nm = { extra: num(m.extra) };
     if (m.entrate != null) nm.entrate = m.entrate; else if (utileVecchio != null) nm.entrate = utileVecchio;
     if (m.spese != null) nm.spese = m.spese; else if (utileVecchio != null) nm.spese = 0;
-    if (m.valoreBuono != null) nm.valoreBuono = m.valoreBuono;
     if (!conElenco && m.rata != null) rateVecchie.push([k, num(m.rata)]);
     if (conElenco && m.rate && typeof m.rate === 'object') {
       const r = Object.fromEntries(Object.entries(m.rate).filter(([, x]) => typeof x === 'number' && isFinite(x)));
@@ -819,11 +850,6 @@ export function normalizza(o) {
     finanziamenti.push(f);
   }
   for (const k of Object.keys(mesi)) if (meseVuoto(mesi[k])) delete mesi[k];
-  if (versione < 3 && i.valoreBuono != null) {
-    const k = chiave(inizioAnno, inizioMese);
-    mesi[k] = mesi[k] || { extra: 0 };
-    if (mesi[k].valoreBuono == null) mesi[k].valoreBuono = i.valoreBuono;
-  }
   const c = o.saldoCorrente;
   const s = {
     versione: VERSIONE_DATI,
@@ -836,8 +862,13 @@ export function normalizza(o) {
       frasiMassimo: Array.isArray(i.frasiMassimo) ? i.frasiMassimo : clona(FRASI_MASSIMO_PREDEFINITE),
     },
     saldoCorrente: {
-      saldo: num(c.saldo), nonAddebitato: num(c.nonAddebitato), nonAccreditato: num(c.nonAccreditato),
-      buoniResidui: num(c.buoniResidui), welfare: num(c.welfare), residuoCarte: num(c.residuoCarte),
+      saldo: num(c.saldo), residuoCarte: num(c.residuoCarte),
+      // backup precedenti e app Android: Non accreditato / Non addebitato diventano una voce di Crediti / Debiti
+      // (buoni pasto e welfare non esistono più e vengono ignorati)
+      crediti: Array.isArray(c.crediti) ? normalizzaVociCD(c.crediti, 'c')
+        : (num(c.nonAccreditato) ? [{ id: 'c1', importo: num(c.nonAccreditato), nota: 'Non accreditato' }] : []),
+      debiti: Array.isArray(c.debiti) ? normalizzaVociCD(c.debiti, 'd')
+        : (num(c.nonAddebitato) ? [{ id: 'd1', importo: num(c.nonAddebitato), nota: 'Non addebitato' }] : []),
     },
     voci, finanziamenti, salvadanai, mesi,
   };
@@ -848,7 +879,8 @@ export function normalizza(o) {
 /**
  * Stato da scrivere nel file di backup. Oltre all'elenco dei finanziamenti contiene anche i campi
  * dell'app Android (residuo iniziale totale e rata totale mese per mese), così l'app Android calcola
- * lo stesso residuo. Rileggendo il file qui vale l'elenco e quei campi vengono ignorati.
+ * lo stesso residuo; allo stesso modo contiene i totali di Crediti e Debiti come Non accreditato /
+ * Non addebitato. Rileggendo il file qui valgono gli elenchi e quei campi vengono ignorati.
  */
 export function perBackup(s) {
   const n = clona(s);
@@ -862,5 +894,10 @@ export function perBackup(s) {
       prima = tot;
     }
   }
+  // l'app Android non ha gli elenchi di Crediti e Debiti: legge i totali come Non accreditato / Non addebitato
+  n.saldoCorrente.nonAccreditato = totaleVoci(s.saldoCorrente.crediti);
+  n.saldoCorrente.nonAddebitato = totaleVoci(s.saldoCorrente.debiti);
+  n.saldoCorrente.buoniResidui = 0;
+  n.saldoCorrente.welfare = 0;
   return n;
 }

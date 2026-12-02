@@ -456,3 +456,14 @@ button.mese-testa {
 .scheda.espandibile.aperta > .scheda-corpo { border-top: 1px solid var(--bordo); padding-top: 6px; }
 .salvadanaio .mese-testa { margin-bottom: 0; }
 .gruppo-salvadanaio .scheda-toggle h4 { margin: 0; }
+
+/* ---------- Crediti e Debiti ---------- */
+
+.elenco-cd { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 6px; }
+.voce-cd { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto; gap: 8px; align-items: center; }
+.voce-cd input {
+  width: 100%; min-width: 0; font: inherit; font-size: 16px; /* niente zoom su iPhone */ color: var(--testo); background: var(--sfondo);
+  border: 1px solid var(--bordo); border-radius: 10px; padding: 10px 12px;
+}
+.voce-cd input[data-cd-campo="importo"] { text-align: right; font-variant-numeric: tabular-nums; }
+.voce-cd input:focus { outline: 2px solid var(--primario); outline-offset: -1px; }

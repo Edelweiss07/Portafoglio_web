@@ -8,7 +8,11 @@ const vicino = (a, b) => assert.ok(Math.abs(a - b) < 0.001, `atteso ${b}, ottenu
 const stato = () => ({
   versione: 5,
   impostazioni: { inizioAnno: 2026, inizioMese: 1, fineAnno: 2026, saldoIniziale: 1000, plafondCarte: 1000, frasi: M.FRASI_PREDEFINITE },
-  saldoCorrente: { saldo: 2000, nonAddebitato: 200, nonAccreditato: 100, buoniResidui: 10, welfare: 50, residuoCarte: 700 },
+  saldoCorrente: {
+    saldo: 2000, residuoCarte: 700,
+    crediti: [{ id: 'c1', importo: 60, nota: 'Rimborso' }, { id: 'c2', importo: 40, nota: 'Luca' }],
+    debiti: [{ id: 'd1', importo: 200, nota: 'Bonifico' }],
+  },
   voci: [
     { id: 'a', nome: 'Assicurazione', importo: -300, tipo: 'PERIODICO', mesi: ['2026-02'] },
     { id: 'b', nome: 'Computer', importo: -1000, tipo: 'EXTRA', mesi: ['2026-03'], anno: 2026 },
@@ -16,7 +20,7 @@ const stato = () => ({
   finanziamenti: [{ id: 'f', nome: 'Auto', residuo: 1000, rata: 100 }],
   salvadanai: [{ id: 'x', nome: 'X', frasi: M.FRASI_SALVADANAIO_PREDEFINITE }, { id: 'y', nome: 'Y', frasi: M.FRASI_SALVADANAIO_PREDEFINITE }],
   mesi: {
-    '2026-01': { extra: 0, entrate: 2000, spese: 1500, valoreBuono: 8 },
+    '2026-01': { extra: 0, entrate: 2000, spese: 1500 },
     '2026-04': { extra: 250, salvadanai: { x: 300, y: 200 } },
     '2026-06': { extra: 0, spese: 1700 },
   },
@@ -44,11 +48,11 @@ test('finanziamenti e salvadanai', () => {
   vicino(r.saldoNettoTotale, 1950 - 600 - 500);
 });
 
-test('riepilogo usa il buono del mese e la chiusura azzera la disponibilità', () => {
+test('riepilogo con crediti e debiti e la chiusura azzera la disponibilità', () => {
   const s = stato();
   const r = M.riepilogo(s, { y: 2026, m: 2 });
-  vicino(r.saldoBuoni, 80);
-  vicino(r.totaleBuoniWelfare, 80 + 50);
+  vicino(r.crediti, 100);
+  vicino(r.debiti, 200);
   vicino(r.saldoNetto, 2000 - 200 + 100);
   vicino(r.speseCarte, 300);
   vicino(r.target, 1700);
@@ -67,11 +71,11 @@ test('applica fino alla prossima modifica', () => {
 });
 
 test('applica a tutti i successivi', () => {
-  const s = M.impostaCampi(stato(), { y: 2026, m: 3 }, { spese: 1000, valoreBuono: 9 }, 'TUTTI');
+  const s = M.impostaCampi(stato(), { y: 2026, m: 3 }, { spese: 1000, entrate: 2100 }, 'TUTTI');
   const r = M.proiezione(s);
-  assert.ok(r.slice(2).every((x) => x.spese === 1000 && x.valoreBuono === 9));
+  assert.ok(r.slice(2).every((x) => x.spese === 1000 && x.entrate === 2100));
   vicino(r[1].spese, 1500);
-  vicino(r[1].valoreBuono, 8);
+  vicino(r[1].entrate, 2000);
 });
 
 test('voce straordinaria solo nel suo anno', () => {
@@ -148,8 +152,8 @@ test('compilazione guidata crea lo stato', () => {
   const r = {
     inizio: { y: 2026, m: 11 }, anni: 3,
     saldoIniziale: 3000, residuo: 5000, rata: 200,
-    entrate: 2200, spese: 1500, valoreBuono: 8,
-    corrente: { saldo: 3100, nonAddebitato: 120, nonAccreditato: 0, buoniResidui: 12, welfare: 0, residuoCarte: 900 }, plafond: 1500,
+    entrate: 2200, spese: 1500,
+    corrente: { saldo: 3100, debiti: 120, crediti: 0, residuoCarte: 900 }, plafond: 1500,
     periodiche: [{ nome: 'Tredicesima', importo: 2000, entrata: true, mese: 12 }, { nome: 'Bollo auto', importo: 200, entrata: false, mese: 2 }, { nome: '', importo: 50, mese: 1 }],
     straordinarie: [{ nome: 'Lavatrice', importo: 450, entrata: false, mese: 3, anno: 2027 }],
     salvadanai: [{ nome: 'Emergenze', saldo: 1000, obiettivo: 4500, scadenzaMese: 12, scadenzaAnno: 2027 }, { nome: ' ' }],
@@ -166,7 +170,9 @@ test('compilazione guidata crea lo stato', () => {
   vicino(righe[1].saldoContabile, 3700 + 700 + 2000);
   vicino(righe[0].residuoFinanziamenti, 4800);
   vicino(righe[0].saldoNettoTotale, 3700 - 4800 - 1000);
-  vicino(M.riepilogo(s, { y: 2026, m: 11 }, righe).saldoBuoni, 96);
+  assert.deepEqual(s.saldoCorrente.debiti, [{ id: 'd1', importo: 120, nota: 'Debito' }]);
+  assert.deepEqual(s.saldoCorrente.crediti, []);
+  vicino(M.riepilogo(s, { y: 2026, m: 11 }, righe).saldoNetto, 3100 - 120);
   assert.equal(s.ultimoMeseAperto, '2026-11');
   assert.equal(M.eVuoto(s), false);
   assert.equal(M.eVuoto(M.vuoto({ y: 2026, m: 11 })), true);
@@ -182,7 +188,7 @@ test('backup: andata e ritorno e migrazione dalla versione 1', () => {
     mesi: { '2026-10': { utile: 550, extra: 0, salvPapa: 10 } },
   };
   const n = M.normalizza(v1);
-  assert.deepEqual(n.mesi['2026-10'], { extra: 0, entrate: 550, spese: 0, valoreBuono: 7, salvadanai: { papa: 10 } });
+  assert.deepEqual(n.mesi['2026-10'], { extra: 0, entrate: 550, spese: 0, salvadanai: { papa: 10 } });
   assert.equal(n.voci[0].anno, 2026);
   assert.deepEqual(n.salvadanai.map((x) => x.nome), ['Papà', 'Diana']);
   assert.deepEqual(n.finanziamenti, []);
@@ -428,4 +434,37 @@ test('frasi del minimo e del massimo: predefinite, backup e compilazione', () =>
   assert.deepEqual(rifatto.impostazioni.frasiMassimo, M.FRASI_MASSIMO_PREDEFINITE);
   assert.equal(M.frasePer(-1500, M.FRASI_MINIMO_PREDEFINITE), M.FRASI_MINIMO_PREDEFINITE[0].testo);
   assert.equal(M.frasePer(400, M.FRASI_MINIMO_PREDEFINITE), M.FRASI_MINIMO_PREDEFINITE[2].testo);
+});
+
+test('crediti e debiti: migrazione, backup per Android e compilazione', () => {
+  // backup vecchio (o Android): Non accreditato / Non addebitato → una voce; buoni e welfare spariscono
+  const vecchio = {
+    versione: 5,
+    impostazioni: { inizioAnno: 2026, inizioMese: 1, fineAnno: 2026, saldoIniziale: 0, plafondCarte: 0 },
+    saldoCorrente: { saldo: 500, nonAddebitato: 30, nonAccreditato: 70, buoniResidui: 9, welfare: 100, residuoCarte: 0 },
+    voci: [], salvadanai: [], mesi: { '2026-01': { extra: 0, entrate: 10, valoreBuono: 8 } },
+  };
+  const n = M.normalizza(vecchio);
+  assert.deepEqual(n.saldoCorrente, {
+    saldo: 500, residuoCarte: 0,
+    crediti: [{ id: 'c1', importo: 70, nota: 'Non accreditato' }],
+    debiti: [{ id: 'd1', importo: 30, nota: 'Non addebitato' }],
+  });
+  assert.deepEqual(n.mesi['2026-01'], { extra: 0, entrate: 10 });
+  vicino(M.riepilogo(n, { y: 2026, m: 1 }).saldoNetto, 540);
+  // il backup ha gli elenchi e i totali per l'app Android; rileggendolo valgono gli elenchi
+  const s = M.normalizza(stato());
+  const b = JSON.parse(JSON.stringify(M.perBackup(s)));
+  assert.equal(b.saldoCorrente.nonAccreditato, 100);
+  assert.equal(b.saldoCorrente.nonAddebitato, 200);
+  assert.deepEqual(M.normalizza(b).saldoCorrente, s.saldoCorrente);
+  // la compilazione guidata scrive solo i totali: l'elenco resta se il totale non cambia
+  const ym = { y: 2026, m: 1 };
+  const rifatto = M.daCompilazione(M.aCompilazione(s, ym), ym);
+  assert.deepEqual(rifatto.saldoCorrente.crediti, s.saldoCorrente.crediti);
+  const r = M.aCompilazione(s, ym);
+  r.corrente.crediti = 150;
+  assert.deepEqual(M.daCompilazione(r, ym).saldoCorrente.crediti, [{ id: 'c1', importo: 150, nota: 'Credito' }]);
+  assert.deepEqual(M.nuovaVoceCD(s.saldoCorrente.crediti, 'c'), { id: 'c3', importo: 0, nota: '' });
+  vicino(M.totaleVoci([{ importo: 1.5 }, { importo: 2 }, {}]), 3.5);
 });
