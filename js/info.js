@@ -31,6 +31,7 @@ export const INFO = {
 1. Aggiorna i "Dati correnti" guardando conto e carte.
 2. Leggi la Disponibilità nella scheda "Target del mese": se è positiva sei avanti rispetto al piano, se è negativa sei indietro.
 3. Se hai salvadanai con un obiettivo, ne vedi l'avanzamento.
+4. Buoni pasto e welfare hanno una sezione a parte: sono un portafoglio separato e non entrano nella Disponibilità.
 
 A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.
 
@@ -51,16 +52,21 @@ ${GRASSETTO}`],
 • Saldo corrente: il saldo del conto oggi.
 • Non addebitato: spese già fatte ma non ancora uscite dal conto (es. addebiti in arrivo).
 • Non accreditato: entrate già certe ma non ancora arrivate sul conto (es. rimborsi).
-• Buoni residui: numero di buoni pasto che hai ancora.
-• Welfare: credito welfare aziendale ancora disponibile.
 • Residuo carte: quanto puoi ancora spendere sulle carte di credito questo mese.
 
-Il plafond delle carte si imposta in Impostazioni; il valore del buono pasto con il pulsante "Parametri del mese".`],
+Il plafond delle carte si imposta in Impostazioni. Buoni pasto e welfare si aggiornano nella loro sezione.`],
 
-  calcoli: ['Calcoli', `• Saldo buoni = Buoni residui × Valore buono pasto del mese (modificabile con "Parametri del mese").
-• Saldo netto = Saldo corrente − Non addebitato + Non accreditato + Saldo buoni + Welfare.
+  calcoli: ['Calcoli', `• Saldo netto = Saldo corrente − Non addebitato + Non accreditato.
 • Spese carte attuali = Disponibilità carte (plafond) − Residuo carte.
 • Saldo disponibile = Saldo netto − Spese carte attuali.
+
+${GRASSETTO}`],
+
+  buoniWelfare: ['Buoni pasto e welfare', `Un portafoglio separato dal conto: non entra nel Saldo netto, nel Saldo disponibile né nella Disponibilità.
+• Buoni residui: numero di buoni pasto che hai ancora.
+• Welfare: credito welfare aziendale ancora disponibile.
+• Saldo buoni = Buoni residui × Valore buono pasto del mese (modificabile con "Parametri del mese").
+• Totale buoni e welfare = Saldo buoni + Welfare.
 
 ${GRASSETTO}`],
 
@@ -80,12 +86,14 @@ Ogni mese mostra in evidenza il Saldo contabile previsto; tocca il mese per apri
 Nei dettagli di ogni mese il pulsante "Parametri del mese" apre i campi da compilare:
 • Entrate nette e Spese fisse: valgono anche per i mesi seguenti; l'app ti chiede fin dove applicare la modifica.
 • Valore buono pasto: come sopra.
-• Extra (manuale): entrate o uscite una tantum solo di quel mese. Qui finisce anche la Disponibilità riportata a fine mese.
 • Rata di ogni finanziamento: vale anche per i mesi seguenti.
 
 Formule:
 • Utile = Entrate nette − Spese fisse.
 • Periodico = somma delle voci periodiche attive nel mese.
+Le entrate e uscite una tantum si inseriscono come voci straordinarie nella scheda Voci.
+
+• Extra (Disponibilità riportata): a inizio mese la Disponibilità del mese finito viene sommata qui in automatico.
 • Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico (− residuo pagato e + rate risparmiate, se hai attivato l'estinzione di un finanziamento).
 • Residuo di ogni finanziamento = Residuo del mese prima − sua Rata; Residuo finanziamenti = somma dei residui.
 • Totale salvadanai = somma dei saldi dei salvadanai.

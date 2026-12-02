@@ -67,10 +67,9 @@ export function fogliDati(s, oggi) {
     [h(`Situazione di ${meseTxt}`), h('')],
     [b('Dati correnti (inseriti a mano)'), ''],
     ['Saldo corrente', e(c.saldo)], ['Non addebitato', e(c.nonAddebitato)], ['Non accreditato', e(c.nonAccreditato)],
-    ['Buoni residui', c.buoniResidui], ['Welfare', e(c.welfare)], ['Residuo carte', e(c.residuoCarte)],
+    ['Residuo carte', e(c.residuoCarte)],
     ['', ''],
     [b('Calcoli'), ''],
-    [b('Valore buono pasto del mese'), eb(r.valoreBuono)], [b('Saldo buoni'), eb(r.saldoBuoni)],
     [b('Saldo netto'), eb(r.saldoNetto)], [b('Disponibilità carte (plafond)'), e(s.impostazioni.plafondCarte)],
     [b('Spese carte attuali'), eb(r.speseCarte)], [b('Saldo disponibile'), eb(r.saldoDisponibile)],
     ['', ''],
@@ -78,6 +77,11 @@ export function fogliDati(s, oggi) {
     [b('Target saldo'), r.target == null ? 'fuori periodo' : eb(r.target)],
     [b('Disponibilità'), r.disponibilita == null ? '' : eb(r.disponibilita)],
     [b('Frase'), M.frasePer(r.disponibilita, s.impostazioni.frasi) ?? ''],
+    ['', ''],
+    [b('Buoni pasto e welfare (portafoglio separato)'), ''],
+    ['Buoni residui', c.buoniResidui], [b('Valore buono pasto del mese'), eb(r.valoreBuono)],
+    [b('Saldo buoni'), eb(r.saldoBuoni)], ['Welfare', e(c.welfare)],
+    [b('Totale buoni e welfare'), eb(r.totaleBuoniWelfare)],
   ];
 
   // 5. Impostazioni

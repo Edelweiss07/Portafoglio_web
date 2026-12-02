@@ -48,10 +48,11 @@ test('riepilogo usa il buono del mese e la chiusura azzera la disponibilità', (
   const s = stato();
   const r = M.riepilogo(s, { y: 2026, m: 2 });
   vicino(r.saldoBuoni, 80);
-  vicino(r.saldoNetto, 2000 - 200 + 100 + 80 + 50);
+  vicino(r.totaleBuoniWelfare, 80 + 50);
+  vicino(r.saldoNetto, 2000 - 200 + 100);
   vicino(r.speseCarte, 300);
   vicino(r.target, 1700);
-  vicino(r.disponibilita, 2030 - 300 - 1700);
+  vicino(r.disponibilita, 1900 - 300 - 1700);
   vicino(M.riepilogo(M.chiudiMese(s, { y: 2026, m: 2 }), { y: 2026, m: 2 }).disponibilita, 0);
 });
 

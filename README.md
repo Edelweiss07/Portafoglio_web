@@ -78,7 +78,9 @@ un backup. Salva il file in un posto sicuro (File, iCloud Drive, Google Drive, e
 - Saldo al netto dei finanziamenti = Saldo contabile − Residuo finanziamenti
 - Saldo netto totale = Saldo contabile − somma dei salvadanai − Residuo finanziamenti
 - Saldo buoni = Buoni residui × Valore buono pasto del mese
-- Saldo netto = Saldo corrente − Non addebitato + Non accreditato + Saldo buoni + Welfare
+- Saldo netto = Saldo corrente − Non addebitato + Non accreditato
+- Buoni pasto e welfare sono un portafoglio separato (sezione dedicata in Home), fuori da Saldo netto e Disponibilità:
+  Totale buoni e welfare = Saldo buoni + Welfare
 - Spese carte attuali = Plafond − Residuo carte
 - Saldo disponibile = Saldo netto − Spese carte attuali
 - Disponibilità = Saldo disponibile − Target saldo (Saldo contabile previsto per il mese corrente)
