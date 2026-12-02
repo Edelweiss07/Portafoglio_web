@@ -1,6 +1,6 @@
 // Service worker: rende l'app disponibile anche senza internet.
 // A ogni nuova versione cambia VERSIONE: il browser scarica i file nuovi e l'app si ricarica da sola.
-const VERSIONE = 'portafoglio-web-1.5.0';
+const VERSIONE = 'portafoglio-web-1.5.1';
 const FILE = [
   './',
   './index.html',
@@ -22,7 +22,11 @@ const FILE = [
 ];
 
 self.addEventListener('install', (ev) => {
-  ev.waitUntil(caches.open(VERSIONE).then((c) => c.addAll(FILE)).then(() => self.skipWaiting()));
+  // cache: 'reload' scavalca la cache del browser: GitHub Pages fa tenere i file per 10 minuti, e senza
+  // questo una versione nuova installata subito dopo la pubblicazione salverebbe i file vecchi
+  ev.waitUntil(caches.open(VERSIONE)
+    .then((c) => c.addAll(FILE.map((f) => new Request(f, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (ev) => {

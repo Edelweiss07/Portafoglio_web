@@ -11,7 +11,7 @@ import {
   sezione, testoHtml,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.5.0';
+export const VERSIONE_APP = '1.5.1';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -1256,7 +1256,13 @@ navigator.storage?.persist?.().catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const avevaController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register('./sw.js').catch(() => {});
+  // updateViaCache 'none': sw.js si controlla sempre in rete, mai dalla cache del browser
+  const reg = navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => null);
+  // l'app installata sulla schermata Home spesso viene solo ripresa, senza riaprirsi:
+  // a ogni ritorno in primo piano si controlla se c'è una versione nuova
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') reg.then((r) => r?.update()).catch(() => {});
+  });
   // nuova versione installata: ricarica una volta per usarla
   let ricaricato = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
