@@ -204,14 +204,20 @@ function homeTarget() {
 
 function homeCalcoli() {
   const r = M.riepilogo(stato, oggi(), righe);
-  const c = stato.saldoCorrente;
-  return `${rigaValore(`Saldo buoni (${numero(c.buoniResidui) || 0} × ${euro(r.valoreBuono)})`, r.saldoBuoni)}
-    ${rigaValore('Saldo netto', r.saldoNetto, { grande: true })}
+  return `${rigaValore('Saldo netto', r.saldoNetto, { grande: true })}
     ${riga('Disponibilità carte (plafond)', stato.impostazioni.plafondCarte)}
     ${rigaValore('Spese carte attuali', r.speseCarte)}
     ${rigaValore('Saldo disponibile', r.saldoDisponibile, { grande: true })}
     ${r.target != null ? `<button type="button" class="btn btn-contorno pieno" data-azione="parametri" data-mese="${M.chiave(oggi().y, oggi().m)}">${ICONE.matita}Parametri del mese</button>` : ''}
     <p class="nota">I valori in grassetto sono calcolati automaticamente.</p>`;
+}
+
+function homeBuoniWelfare() {
+  const r = M.riepilogo(stato, oggi(), righe);
+  const c = stato.saldoCorrente;
+  return `${rigaValore(`Saldo buoni (${numero(c.buoniResidui) || 0} × ${euro(r.valoreBuono)})`, r.saldoBuoni)}
+    ${riga('Welfare', r.welfare)}<hr>
+    ${rigaValore('Totale buoni e welfare', r.totaleBuoniWelfare, { grande: true })}`;
 }
 
 function paginaHome() {
@@ -230,10 +236,14 @@ function paginaHome() {
       ${campo('Saldo corrente', c.saldo, 'data-corrente="saldo"')}
       ${campo('Non addebitato', c.nonAddebitato, 'data-corrente="nonAddebitato"')}
       ${campo('Non accreditato', c.nonAccreditato, 'data-corrente="nonAccreditato"')}
-      <div class="due-colonne">${campo('Buoni residui', c.buoniResidui, 'data-corrente="buoniResidui"')}${campo('Welfare', c.welfare, 'data-corrente="welfare"')}</div>
       ${campo('Residuo carte', c.residuoCarte, 'data-corrente="residuoCarte"', `Plafond carte: ${euro(stato.impostazioni.plafondCarte)}`)}`,
     { info: 'datiCorrenti' })}
     ${sezione('Calcoli', homeCalcoli(), { info: 'calcoli', id: 'home-calcoli' })}
+    ${sezione('Buoni pasto e welfare', `
+      <div class="due-colonne">${campo('Buoni residui', c.buoniResidui, 'data-corrente="buoniResidui"')}${campo('Welfare', c.welfare, 'data-corrente="welfare"')}</div>
+      <div id="home-buoni-calcoli">${homeBuoniWelfare()}</div>
+      <p class="nota">Portafoglio separato: non entra nel Saldo netto né nella Disponibilità.</p>`,
+    { info: 'buoniWelfare', id: 'home-buoni' })}
     <p class="nota centro">A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.</p>
   </div>`;
 }
@@ -247,6 +257,7 @@ function collegaHome() {
     // aggiorna solo i valori calcolati, senza toccare il campo in cui si sta scrivendo
     vista.querySelector('#home-target .scheda-corpo').innerHTML = homeTarget();
     vista.querySelector('#home-calcoli .scheda-corpo').innerHTML = homeCalcoli();
+    vista.querySelector('#home-buoni-calcoli').innerHTML = homeBuoniWelfare();
   }));
 }
 
@@ -286,7 +297,7 @@ function cardMese(r, est, mm) {
     <div class="mese-dettagli"${aperto ? '' : ' hidden'}>
     ${piccola('Entrate nette', r.entrate)}${piccola('Spese fisse', -r.spese)}
     ${piccola('Utile (entrate − spese)', r.utile, true)}
-    ${r.extraManuale ? piccola('Extra (manuale)', r.extraManuale) : ''}
+    ${r.extraManuale ? piccola('Extra (Disponibilità riportata)', r.extraManuale) : ''}
     ${r.extraVoci ? piccola('Extra (voci straordinarie)', r.extraVoci, true) : ''}
     ${r.periodico ? piccola('Periodico', r.periodico, true) : ''}
     ${r.estinzione ? piccola('Estinzione finanziamenti', -r.estinzione, true) : ''}
@@ -423,7 +434,6 @@ function dialogoMese(k) {
       ${campo('Spese fisse', r.spese, 'data-m="spese"')}
       <div id="utile-live">${rigaValore('Utile = Entrate nette − Spese fisse', r.utile, { grande: true })}</div>
       ${campo('Valore buono pasto', r.valoreBuono, 'data-m="valoreBuono"')}
-      ${campo('Extra (manuale)', input.extra || 0, 'data-m="extra"', r.extraVoci ? `Più ${euro(r.extraVoci)} da voci straordinarie` : 'Solo per questo mese')}
       ${finanziamenti().length ? `<h4>Rate dei finanziamenti</h4>${finanziamenti().map((f) => campo(`Rata ${f.nome}`,
         r.finanziamenti[f.id]?.rataImpostata ?? 0, `data-rata="${esc(f.id)}"`,
         `Vale anche per i mesi seguenti · residuo a fine mese ${euro(r.finanziamenti[f.id]?.residuo ?? 0)}`)).join('')}`
@@ -441,13 +451,13 @@ function dialogoMese(k) {
     if (e != null && s != null) el.querySelector('#utile-live').innerHTML = rigaValore('Utile = Entrate nette − Spese fisse', e - s, { grande: true });
   });
   function salvaDialogo() {
-    const v = Object.fromEntries(['entrate', 'spese', 'valoreBuono', 'extra'].map((c) => [c, leggi(c)]));
+    const v = Object.fromEntries(['entrate', 'spese', 'valoreBuono'].map((c) => [c, leggi(c)]));
     const rate = Object.fromEntries([...el.querySelectorAll('[data-rata]')].map((inp) => [inp.dataset.rata, valore(inp)]));
     if ([...Object.values(v), ...Object.values(rate)].some((x) => x == null)) { avviso('Controlla i numeri inseriti.'); return; }
     for (const id of Object.keys(rate)) rate[id] = Math.abs(rate[id]);
     const cambi = {};
     for (const c of ['entrate', 'spese', 'valoreBuono']) if (v[c] !== r[c]) cambi[c] = v[c];
-    const applica = (modo) => { aggiorna(M.salvaMese(stato, ym, v.extra, rate, cambi, modo)); chiudi(); };
+    const applica = (modo) => { aggiorna(M.salvaMese(stato, ym, undefined, rate, cambi, modo)); chiudi(); };
     if (!Object.keys(cambi).length || ultimoMese) { applica('FINO_PROSSIMA'); return; }
     const nomi = { entrate: 'Entrate nette', spese: 'Spese fisse', valoreBuono: 'Valore buono pasto' };
     const scelta = (modo, titolo, testo) => `<button type="button" class="scelta" data-modo="${modo}"><strong>${titolo}</strong><span>${testo}</span></button>`;

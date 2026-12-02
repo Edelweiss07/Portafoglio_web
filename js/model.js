@@ -419,13 +419,15 @@ export function riepilogo(s, mese, righe = proiezione(s)) {
   const valoreBuono = riga?.valoreBuono ??
     [...righe].reverse().find((r) => indice(r.ym) <= indice(mese))?.valoreBuono ??
     righe[0]?.valoreBuono ?? 0;
+  // buoni pasto e welfare sono un portafoglio separato: non entrano nel Saldo netto
   const saldoBuoni = c.buoniResidui * valoreBuono;
-  const saldoNetto = c.saldo - c.nonAddebitato + c.nonAccreditato + saldoBuoni + c.welfare;
+  const totaleBuoniWelfare = saldoBuoni + c.welfare;
+  const saldoNetto = c.saldo - c.nonAddebitato + c.nonAccreditato;
   const speseCarte = s.impostazioni.plafondCarte - c.residuoCarte;
   const target = riga ? riga.saldoContabile : null;
   const saldoDisponibile = saldoNetto - speseCarte;
   return {
-    mese, valoreBuono, saldoBuoni, saldoNetto, speseCarte, target, saldoDisponibile,
+    mese, valoreBuono, saldoBuoni, welfare: c.welfare, totaleBuoniWelfare, saldoNetto, speseCarte, target, saldoDisponibile,
     disponibilita: target == null ? null : saldoDisponibile - target,
   };
 }
@@ -553,7 +555,8 @@ export function impostaCampi(s, ym, valori, applica) {
 }
 
 /**
- * Salva extra e rate del mese e poi i campi cambiati.
+ * Salva extra (se indicato) e rate del mese e poi i campi cambiati.
+ * extra undefined: resta quello già salvato (es. la Disponibilità riportata a fine mese).
  * rate: { idFinanziamento: rata }; una rata si salva nel mese solo se diversa da quella ereditata.
  */
 export function salvaMese(s, ym, extra, rate, cambi, applica) {
@@ -562,7 +565,7 @@ export function salvaMese(s, ym, extra, rate, cambi, applica) {
   const n = clona(s);
   const k = chiave(ym.y, ym.m);
   const m = n.mesi[k] || { extra: 0 };
-  m.extra = extra;
+  if (extra !== undefined) m.extra = extra;
   for (const [id, rata] of Object.entries(rate || {})) {
     const f = (s.finanziamenti || []).find((x) => x.id === id);
     if (!f) continue;
