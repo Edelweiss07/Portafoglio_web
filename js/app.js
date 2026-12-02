@@ -11,7 +11,7 @@ import {
   sezione, testoHtml,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.4.1';
+export const VERSIONE_APP = '1.5.0';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -212,12 +212,27 @@ function homeCalcoli() {
     <p class="nota">I valori in grassetto sono calcolati automaticamente.</p>`;
 }
 
-function homeBuoniWelfare() {
-  const r = M.riepilogo(stato, oggi(), righe);
-  const c = stato.saldoCorrente;
-  return `${rigaValore(`Saldo buoni (${numero(c.buoniResidui) || 0} × ${euro(r.valoreBuono)})`, r.saldoBuoni)}
-    ${riga('Welfare', r.welfare)}<hr>
-    ${rigaValore('Totale buoni e welfare', r.totaleBuoniWelfare, { grande: true })}`;
+const CD = {
+  crediti: { titolo: 'Crediti', singolare: 'credito', totale: 'Crediti totali', prefisso: 'c', info: 'crediti' },
+  debiti: { titolo: 'Debiti', singolare: 'debito', totale: 'Debiti totali', prefisso: 'd', info: 'debiti' },
+};
+
+const totaleCD = (tipo) => rigaValore(CD[tipo].totale, M.totaleVoci(stato.saldoCorrente[tipo]), { grande: true });
+
+/** Sezione Crediti o Debiti della Home: una riga per voce (importo e commento), poi il totale. */
+function sezioneCD(tipo) {
+  const d = CD[tipo];
+  const elenco = stato.saldoCorrente[tipo] || [];
+  return sezione(d.titolo, `
+    ${elenco.length ? `<div class="elenco-cd">${elenco.map((x) => `<div class="voce-cd">
+      <input type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${esc(x.importo ? numero(x.importo) : '')}"
+        data-cd="${tipo}" data-cd-id="${esc(x.id)}" data-cd-campo="importo" aria-label="Importo">
+      <input type="text" autocomplete="off" maxlength="60" placeholder="Commento" value="${esc(x.nota)}"
+        data-cd="${tipo}" data-cd-id="${esc(x.id)}" data-cd-campo="nota" aria-label="Commento">
+      <button type="button" class="icona-btn" data-cd-elimina="${tipo}" data-cd-id="${esc(x.id)}" aria-label="Elimina ${d.singolare}">${ICONE.cestino}</button>
+    </div>`).join('')}</div>` : `<p class="nota">Nessun ${d.singolare}.</p>`}
+    <button type="button" class="btn btn-testo" data-cd-aggiungi="${tipo}">+ Aggiungi ${d.singolare}</button>
+    <hr><div id="totale-${tipo}">${totaleCD(tipo)}</div>`, { info: d.info, id: `home-${tipo}` });
 }
 
 function paginaHome() {
@@ -234,31 +249,46 @@ function paginaHome() {
     ${avanz.length ? sezione('Obiettivi dei salvadanai', avanz.map(([sv, a]) => avanzamentoHtml(sv, a)).join('<hr>'), { info: 'salvadanaiHome' }) : ''}
     ${sezione('Dati correnti (aggiornare manualmente)', `
       ${campo('Saldo corrente', c.saldo, 'data-corrente="saldo"')}
-      ${campo('Non addebitato', c.nonAddebitato, 'data-corrente="nonAddebitato"')}
-      ${campo('Non accreditato', c.nonAccreditato, 'data-corrente="nonAccreditato"')}
       ${campo('Residuo carte', c.residuoCarte, 'data-corrente="residuoCarte"', `Plafond carte: ${euro(stato.impostazioni.plafondCarte)}`)}`,
     { info: 'datiCorrenti' })}
+    ${sezioneCD('crediti')}
+    ${sezioneCD('debiti')}
     ${sezione('Calcoli', homeCalcoli(), { info: 'calcoli', id: 'home-calcoli' })}
-    ${sezione('Buoni pasto e welfare', `
-      <div class="due-colonne">${campo('Buoni residui', c.buoniResidui, 'data-corrente="buoniResidui"')}${campo('Welfare', c.welfare, 'data-corrente="welfare"')}</div>
-      <div id="home-buoni-calcoli">${homeBuoniWelfare()}</div>
-      <p class="nota">Portafoglio separato: non entra nel Saldo netto né nella Disponibilità.</p>`,
-    { info: 'buoniWelfare', id: 'home-buoni' })}
     <p class="nota centro">A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.</p>
   </div>`;
 }
 
 function collegaHome() {
+  // aggiorna solo i valori calcolati, senza toccare il campo in cui si sta scrivendo
+  const ricalcola = () => {
+    vista.querySelector('#home-target .scheda-corpo').innerHTML = homeTarget();
+    vista.querySelector('#home-calcoli .scheda-corpo').innerHTML = homeCalcoli();
+    for (const tipo of Object.keys(CD)) vista.querySelector(`#totale-${tipo}`).innerHTML = totaleCD(tipo);
+  };
   vista.querySelectorAll('[data-corrente]').forEach((inp) => inp.addEventListener('input', () => {
     const v = inp.value.trim() === '' ? 0 : parseNumero(inp.value);
     if (v == null) return;
     stato = { ...stato, saldoCorrente: { ...stato.saldoCorrente, [inp.dataset.corrente]: v } };
     salva();
-    // aggiorna solo i valori calcolati, senza toccare il campo in cui si sta scrivendo
-    vista.querySelector('#home-target .scheda-corpo').innerHTML = homeTarget();
-    vista.querySelector('#home-calcoli .scheda-corpo').innerHTML = homeCalcoli();
-    vista.querySelector('#home-buoni-calcoli').innerHTML = homeBuoniWelfare();
+    ricalcola();
   }));
+  vista.querySelectorAll('[data-cd]').forEach((inp) => inp.addEventListener('input', () => {
+    const { cd: tipo, cdId: id, cdCampo: campoCD } = inp.dataset;
+    let v = inp.value;
+    if (campoCD === 'importo') {
+      v = v.trim() === '' ? 0 : parseNumero(v);
+      if (v == null) return;
+    }
+    const elenco = stato.saldoCorrente[tipo].map((x) => (x.id === id ? { ...x, [campoCD]: v } : x));
+    stato = { ...stato, saldoCorrente: { ...stato.saldoCorrente, [tipo]: elenco } };
+    salva();
+    if (campoCD === 'importo') ricalcola();
+  }));
+}
+
+/** Aggiunge o elimina una voce di Crediti / Debiti (la pagina si ridisegna). */
+function cambiaCD(tipo, fn) {
+  aggiorna({ ...stato, saldoCorrente: { ...stato.saldoCorrente, [tipo]: fn(stato.saldoCorrente[tipo] || []) } });
 }
 
 // ---------- PROIEZIONE ----------
@@ -302,7 +332,7 @@ function cardMese(r, est, mm) {
     ${r.periodico ? piccola('Periodico', r.periodico, true) : ''}
     ${r.estinzione ? piccola('Estinzione finanziamenti', -r.estinzione, true) : ''}
     ${r.rateRisparmiate ? piccola('Rate risparmiate (finanziamenti estinti)', r.rateRisparmiate, true) : ''}
-    ${piccola('Valore buono pasto', r.valoreBuono)}<hr>
+<hr>
     ${salv}${stato.salvadanai.length ? piccola('Totale salvadanai', r.totaleSalvadanai, true) : ''}
     ${righeFinanziamenti(r)}<hr>
     ${piccola('Saldo contabile', r.saldoContabile, true)}
@@ -429,11 +459,10 @@ function dialogoMese(k) {
   const { el, chiudi } = apriModale({
     titolo: `Parametri del mese – ${meseTxt(ym)}`,
     info: 'proiezione',
-    corpo: `<p class="nota">Entrate, Spese, Buono e Rata valgono anche per i mesi seguenti.</p>
+    corpo: `<p class="nota">Entrate, Spese e Rata valgono anche per i mesi seguenti.</p>
       ${campo('Entrate nette', r.entrate, 'data-m="entrate"')}
       ${campo('Spese fisse', r.spese, 'data-m="spese"')}
       <div id="utile-live">${rigaValore('Utile = Entrate nette − Spese fisse', r.utile, { grande: true })}</div>
-      ${campo('Valore buono pasto', r.valoreBuono, 'data-m="valoreBuono"')}
       ${finanziamenti().length ? `<h4>Rate dei finanziamenti</h4>${finanziamenti().map((f) => campo(`Rata ${f.nome}`,
         r.finanziamenti[f.id]?.rataImpostata ?? 0, `data-rata="${esc(f.id)}"`,
         `Vale anche per i mesi seguenti · residuo a fine mese ${euro(r.finanziamenti[f.id]?.residuo ?? 0)}`)).join('')}`
@@ -451,15 +480,15 @@ function dialogoMese(k) {
     if (e != null && s != null) el.querySelector('#utile-live').innerHTML = rigaValore('Utile = Entrate nette − Spese fisse', e - s, { grande: true });
   });
   function salvaDialogo() {
-    const v = Object.fromEntries(['entrate', 'spese', 'valoreBuono'].map((c) => [c, leggi(c)]));
+    const v = Object.fromEntries(['entrate', 'spese'].map((c) => [c, leggi(c)]));
     const rate = Object.fromEntries([...el.querySelectorAll('[data-rata]')].map((inp) => [inp.dataset.rata, valore(inp)]));
     if ([...Object.values(v), ...Object.values(rate)].some((x) => x == null)) { avviso('Controlla i numeri inseriti.'); return; }
     for (const id of Object.keys(rate)) rate[id] = Math.abs(rate[id]);
     const cambi = {};
-    for (const c of ['entrate', 'spese', 'valoreBuono']) if (v[c] !== r[c]) cambi[c] = v[c];
+    for (const c of ['entrate', 'spese']) if (v[c] !== r[c]) cambi[c] = v[c];
     const applica = (modo) => { aggiorna(M.salvaMese(stato, ym, undefined, rate, cambi, modo)); chiudi(); };
     if (!Object.keys(cambi).length || ultimoMese) { applica('FINO_PROSSIMA'); return; }
-    const nomi = { entrate: 'Entrate nette', spese: 'Spese fisse', valoreBuono: 'Valore buono pasto' };
+    const nomi = { entrate: 'Entrate nette', spese: 'Spese fisse' };
     const scelta = (modo, titolo, testo) => `<button type="button" class="scelta" data-modo="${modo}"><strong>${titolo}</strong><span>${testo}</span></button>`;
     const d = apriModale({
       titolo: 'Applicare ai mesi successivi?',
@@ -1133,6 +1162,27 @@ document.addEventListener('click', (ev) => {
       b.setAttribute('aria-expanded', aperta);
       box.classList.toggle('aperta', aperta);
       box.querySelector(':scope > .scheda-corpo').hidden = !aperta;
+    });
+    return;
+  }
+  if (t.dataset.cdAggiungi) {
+    const tipo = t.dataset.cdAggiungi;
+    const nuova = M.nuovaVoceCD(stato.saldoCorrente[tipo], CD[tipo].prefisso);
+    cambiaCD(tipo, (e) => [...e, nuova]);
+    vista.querySelector(`[data-cd-id="${CSS.escape(nuova.id)}"][data-cd-campo="importo"]`)?.focus();
+    return;
+  }
+  if (t.dataset.cdElimina) {
+    const tipo = t.dataset.cdElimina;
+    const id = t.dataset.cdId;
+    const voce = stato.saldoCorrente[tipo].find((x) => x.id === id);
+    const vuota = !voce?.importo && !voce?.nota?.trim();
+    const elimina = () => cambiaCD(tipo, (e) => e.filter((x) => x.id !== id));
+    if (vuota) { elimina(); return; }
+    conferma({
+      titolo: `Eliminare il ${CD[tipo].singolare}?`,
+      testo: `${voce.nota?.trim() ? `"${voce.nota.trim()}" · ` : ''}${euro(voce.importo)}`,
+      ok: 'Elimina', pericolo: true, onOk: elimina,
     });
     return;
   }

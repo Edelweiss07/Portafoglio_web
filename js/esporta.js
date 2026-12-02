@@ -17,14 +17,14 @@ export function fogliDati(s, oggi) {
 
   // 1. Proiezione mese per mese (i valori calcolati sono in grassetto, come nell'app)
   const intest = ['Mese', 'Entrate nette', 'Spese fisse', 'Utile', 'Extra manuale', 'Extra voci straordinarie',
-    'Periodico', 'Saldo contabile', 'Valore buono pasto', 'Rata finanziamenti', 'Residuo finanziamenti',
+    'Periodico', 'Saldo contabile', 'Rata finanziamenti', 'Residuo finanziamenti',
     ...(perFin ? fin.flatMap((f) => [`Rata ${f.nome}`, `Residuo ${f.nome}`]) : []),
     ...salv.map((x) => `Salvadanaio ${x.nome}`), 'Totale salvadanai',
     'Saldo al netto dei salvadanai', 'Saldo al netto dei finanziamenti', 'Saldo netto totale'];
   const proiezione = [intest.map(h), ...righe.map((x) => [
     `${NOMI_MESI[x.ym.m - 1]} ${x.ym.y}`,
     e(x.entrate), e(x.spese), eb(x.utile), e(x.extraManuale), eb(x.extraVoci), eb(x.periodico),
-    eb(x.saldoContabile), e(x.valoreBuono), e(x.rata), eb(x.residuoFinanziamenti),
+    eb(x.saldoContabile), e(x.rata), eb(x.residuoFinanziamenti),
     ...(perFin ? fin.flatMap((f) => [e(x.finanziamenti[f.id]?.rata ?? 0), eb(x.finanziamenti[f.id]?.residuo ?? 0)]) : []),
     ...salv.map((sv) => e(x.salvadanai[sv.id] ?? 0)), eb(x.totaleSalvadanai),
     eb(x.saldoAlNettoSalvadanai), eb(x.saldoNettoFinanziamenti), eb(x.saldoNettoTotale),
@@ -66,8 +66,15 @@ export function fogliDati(s, oggi) {
   const home = [
     [h(`Situazione di ${meseTxt}`), h('')],
     [b('Dati correnti (inseriti a mano)'), ''],
-    ['Saldo corrente', e(c.saldo)], ['Non addebitato', e(c.nonAddebitato)], ['Non accreditato', e(c.nonAccreditato)],
-    ['Residuo carte', e(c.residuoCarte)],
+    ['Saldo corrente', e(c.saldo)], ['Residuo carte', e(c.residuoCarte)],
+    ['', ''],
+    [b('Crediti'), ''],
+    ...(c.crediti || []).map((x) => [x.nota || 'Credito', e(x.importo)]),
+    [b('Crediti totali'), eb(r.crediti)],
+    ['', ''],
+    [b('Debiti'), ''],
+    ...(c.debiti || []).map((x) => [x.nota || 'Debito', e(x.importo)]),
+    [b('Debiti totali'), eb(r.debiti)],
     ['', ''],
     [b('Calcoli'), ''],
     [b('Saldo netto'), eb(r.saldoNetto)], [b('Disponibilità carte (plafond)'), e(s.impostazioni.plafondCarte)],
@@ -77,11 +84,6 @@ export function fogliDati(s, oggi) {
     [b('Target saldo'), r.target == null ? 'fuori periodo' : eb(r.target)],
     [b('Disponibilità'), r.disponibilita == null ? '' : eb(r.disponibilita)],
     [b('Frase'), M.frasePer(r.disponibilita, s.impostazioni.frasi) ?? ''],
-    ['', ''],
-    [b('Buoni pasto e welfare (portafoglio separato)'), ''],
-    ['Buoni residui', c.buoniResidui], [b('Valore buono pasto del mese'), eb(r.valoreBuono)],
-    [b('Saldo buoni'), eb(r.saldoBuoni)], ['Welfare', e(c.welfare)],
-    [b('Totale buoni e welfare'), eb(r.totaleBuoniWelfare)],
   ];
 
   // 5. Impostazioni

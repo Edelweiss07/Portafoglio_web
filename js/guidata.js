@@ -84,8 +84,8 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
   const w = {
     inizio: { ...oggi }, anni: 3,
     saldoIniziale: 0, finanziamenti: [],
-    entrate: 0, spese: 0, valoreBuono: 0,
-    corrente: { saldo: 0, nonAddebitato: 0, nonAccreditato: 0, buoniResidui: 0, welfare: 0, residuoCarte: 0 }, plafond: 0,
+    entrate: 0, spese: 0,
+    corrente: { saldo: 0, crediti: 0, debiti: 0, residuoCarte: 0 }, plafond: 0,
     straordinarie: [],
     ...iniziale,
     dettaglio: Object.fromEntries(VOCI_SPESA.map(([k]) => [k, 0])), usaDettaglio: false,
@@ -159,10 +159,7 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
         : `${campo('Spese fisse mensili (€)', w.spese, 'data-w="spese" id="g-spese"')}
           <button type="button" class="btn btn-testo" data-g="dettaglio">Non lo so: aiutami a calcolarle</button>`}
         <div id="g-utile"></div>
-        ${consiglio('Nelle spese fisse metti tutto quello che esce ogni mese: casa, bollette, spesa, trasporti, abbonamenti. Una stima arrotondata va benissimo: se guardi gli estratti conto degli ultimi 3 mesi e fai la media, sarà ancora più precisa.')}
-        <h4>Buoni pasto</h4>
-        ${campo('Valore di un buono pasto (€)', w.valoreBuono, 'data-w="valoreBuono"', 'Lascia vuoto se non li ricevi')}
-        ${esempio('Buoni da 8 € → scrivi 8.')}`,
+        ${consiglio('Nelle spese fisse metti tutto quello che esce ogni mese: casa, bollette, spesa, trasporti, abbonamenti. Una stima arrotondata va benissimo: se guardi gli estratti conto degli ultimi 3 mesi e fai la media, sarà ancora più precisa.')}`,
       live: () => {
         if (w.usaDettaglio) w.spese = Object.values(w.dettaglio).reduce((a, b) => a + b, 0);
         const u = w.entrate - w.spese;
@@ -179,9 +176,9 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
       titolo: 'La situazione di oggi',
       html: () => `<p>Questi valori servono alla Home per dirti se sei in linea con il piano. Andranno aggiornati ogni tanto, idealmente una volta a settimana.</p>
         ${campo('Saldo del conto oggi (€)', w.corrente.saldo, 'data-w="corrente.saldo"')}
-        ${campo('Non ancora addebitato (€)', w.corrente.nonAddebitato, 'data-w="corrente.nonAddebitato"', 'Pagamenti già fatti ma non ancora usciti dal conto')}
-        ${campo('Non ancora accreditato (€)', w.corrente.nonAccreditato, 'data-w="corrente.nonAccreditato"', 'Soldi certi in arrivo, es. un rimborso')}
-        <div class="due-colonne">${campo('Buoni pasto rimasti', w.corrente.buoniResidui, 'data-w="corrente.buoniResidui"')}${campo('Credito welfare (€)', w.corrente.welfare, 'data-w="corrente.welfare"')}</div>
+        ${campo('Crediti (€)', w.corrente.crediti, 'data-w="corrente.crediti"', 'Soldi che devi ricevere, es. un rimborso o un prestito a un amico')}
+        ${campo('Debiti (€)', w.corrente.debiti, 'data-w="corrente.debiti"', 'Soldi che devi ancora pagare, es. addebiti non ancora usciti dal conto')}
+        ${consiglio('Qui basta il totale: nella Home potrai dividerli in più voci, ognuna con un breve commento.')}
         <h4>Carte di credito</h4>
         <div class="due-colonne">${campo('Plafond mensile (€)', w.plafond, 'data-w="plafond"')}${campo('Ancora spendibile (€)', w.corrente.residuoCarte, 'data-w="corrente.residuoCarte"')}</div>
         ${esempio('Plafond 1.500 €, l\'app della carta dice "disponibile 1.080 €" → hai già speso 420 € che usciranno dal conto il mese prossimo.')}
