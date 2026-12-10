@@ -85,7 +85,10 @@ un backup. Salva il file in un posto sicuro (File, iCloud Drive, Google Drive, e
 - Spese carte attuali = Plafond − Residuo carte
 - Saldo disponibile = Saldo netto − Spese carte attuali
 - Disponibilità = Saldo disponibile − Target saldo (Saldo contabile previsto per il mese corrente)
-- A inizio mese, alla prima apertura, la Disponibilità del mese finito viene sommata all'Extra di quel mese.
+- A inizio mese, alla prima apertura, la Disponibilità del mese finito viene sommata all'Extra di quel mese;
+  poi ogni voce periodica o straordinaria attiva nel mese nuovo viene aggiunta come voce di Crediti (importo positivo)
+  o di Debiti (importo negativo, segnato in positivo), con il nome della voce come commento. I crediti e debiti già
+  presenti non vengono toccati.
 
 ## Struttura
 

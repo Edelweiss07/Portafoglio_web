@@ -11,7 +11,7 @@ import {
   sezione, testoHtml,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.5.1';
+export const VERSIONE_APP = '1.5.2';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -243,7 +243,7 @@ function paginaHome() {
   return `<div class="contenuto">
     <h2 class="mese-corrente">${meseTxt(o)}</h2>
     ${ch ? `<div class="banner"><strong>${meseTxt(ch.mese)} chiuso</strong>
-      <p>La Disponibilità di fine mese (${euro(ch.importo)}) è stata riportata su Extra e la proiezione è stata ricalcolata. Ora aggiorna i dati correnti.</p>
+      <p>La Disponibilità di fine mese (${euro(ch.importo)}) è stata riportata su Extra e la proiezione è stata ricalcolata.${ch.vociAggiunte ? ` ${ch.vociAggiunte === 1 ? 'La voce periodica o straordinaria di questo mese è stata aggiunta' : `Le ${ch.vociAggiunte} voci periodiche e straordinarie di questo mese sono state aggiunte`} a Crediti e Debiti.` : ''} Ora aggiorna i dati correnti.</p>
       <div class="destra"><button type="button" class="btn btn-testo" data-azione="nascondi-chiusura">OK</button></div></div>` : ''}
     ${sezione('Target del mese', homeTarget(), { evidenziata: true, info: 'targetMese', id: 'home-target' })}
     ${avanz.length ? sezione('Obiettivi dei salvadanai', avanz.map(([sv, a]) => avanzamentoHtml(sv, a)).join('<hr>'), { info: 'salvadanaiHome' }) : ''}

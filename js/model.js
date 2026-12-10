@@ -477,8 +477,31 @@ export function chiudiMese(s, mese) {
 }
 
 /**
- * All'apertura dell'app: se il mese è cambiato dall'ultima apertura, chiude l'ultimo mese aperto.
- * Restituisce { stato, chiusura } dove chiusura = { mese, importo } oppure null.
+ * Aggiunge ai Crediti (importo positivo) e ai Debiti (importo negativo) le voci periodiche e
+ * straordinarie attive nel mese, una per voce, con il nome della voce come commento.
+ * I crediti e debiti già presenti restano come sono. Restituisce { stato, aggiunte }.
+ */
+export function vociDelMeseInCD(s, mese) {
+  const k = chiave(mese.y, mese.m);
+  const attive = s.voci.filter((v) => v.mesi.includes(k) && v.importo &&
+    (v.tipo === 'PERIODICO' || v.anno == null || v.anno === mese.y));
+  if (!attive.length) return { stato: s, aggiunte: 0 };
+  const n = clona(s);
+  const c = n.saldoCorrente;
+  c.crediti = c.crediti || [];
+  c.debiti = c.debiti || [];
+  for (const v of attive) {
+    const [elenco, prefisso] = v.importo > 0 ? [c.crediti, 'c'] : [c.debiti, 'd'];
+    elenco.push({ ...nuovaVoceCD(elenco, prefisso), importo: Math.abs(v.importo), nota: v.nome });
+  }
+  return { stato: n, aggiunte: attive.length };
+}
+
+/**
+ * All'apertura dell'app: se il mese è cambiato dall'ultima apertura, chiude l'ultimo mese aperto
+ * e poi aggiunge ai Crediti e ai Debiti le voci periodiche e straordinarie del mese nuovo
+ * (dopo la chiusura, così non cambiano la Disponibilità del mese chiuso).
+ * Restituisce { stato, chiusura } dove chiusura = { mese, importo, vociAggiunte } oppure null.
  */
 export function aperturaApp(s, oggi) {
   const k = chiave(oggi.y, oggi.m);
@@ -489,8 +512,9 @@ export function aperturaApp(s, oggi) {
     return { stato: { ...s, ultimoMeseAperto: k }, chiusura: null };
   }
   const d = riepilogo(s, ultimo).disponibilita;
-  const chiuso = { ...chiudiMese(s, ultimo), ultimoMeseAperto: k };
-  return { stato: chiuso, chiusura: d == null ? null : { mese: ultimo, importo: d } };
+  const { stato: conVoci, aggiunte } = vociDelMeseInCD(chiudiMese(s, ultimo), oggi);
+  const chiuso = { ...conVoci, ultimoMeseAperto: k };
+  return { stato: chiuso, chiusura: d == null ? null : { mese: ultimo, importo: d, vociAggiunte: aggiunte } };
 }
 
 /**

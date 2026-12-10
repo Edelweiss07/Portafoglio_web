@@ -111,6 +111,35 @@ test('apertura in un mese nuovo chiude il mese precedente', () => {
   assert.equal(M.aperturaApp(dopo, { y: 2026, m: 4 }).chiusura, null);
 });
 
+test('al cambio mese le voci del mese nuovo si aggiungono a crediti e debiti', () => {
+  const base = stato();
+  base.voci.push(
+    { id: 'p', nome: 'Rimborso spese', importo: 150, tipo: 'PERIODICO', mesi: ['2026-03'] },
+    { id: 'z', nome: 'Vecchia', importo: -50, tipo: 'EXTRA', mesi: ['2026-03'], anno: 2025 },
+  );
+  const aperto = { ...base, ultimoMeseAperto: '2026-02' };
+  const atteso = M.riepilogo(aperto, { y: 2026, m: 2 }).disponibilita;
+  const { stato: dopo, chiusura } = M.aperturaApp(aperto, { y: 2026, m: 3 });
+  vicino(chiusura.importo, atteso);
+  vicino(dopo.mesi['2026-02'].extra, atteso);
+  assert.equal(chiusura.vociAggiunte, 2);
+  const c = dopo.saldoCorrente;
+  // quelli già presenti restano uguali, in testa
+  assert.deepEqual(c.crediti.slice(0, 2), base.saldoCorrente.crediti);
+  assert.deepEqual(c.debiti.slice(0, 1), base.saldoCorrente.debiti);
+  assert.deepEqual(c.crediti.slice(2).map((x) => [x.importo, x.nota]), [[150, 'Rimborso spese']]);
+  assert.deepEqual(c.debiti.slice(1).map((x) => [x.importo, x.nota]), [[1000, 'Computer']]);
+  assert.equal(new Set(c.crediti.map((x) => x.id)).size, c.crediti.length);
+  assert.equal(new Set(c.debiti.map((x) => x.id)).size, c.debiti.length);
+  // riaprendo nello stesso mese non si aggiunge nulla
+  assert.equal(M.aperturaApp(dopo, { y: 2026, m: 3 }).stato, dopo);
+});
+
+test('apertura nello stesso mese non aggiunge crediti e debiti', () => {
+  const a = M.aperturaApp({ ...stato(), ultimoMeseAperto: '2026-02' }, { y: 2026, m: 2 });
+  assert.deepEqual(a.stato.saldoCorrente, stato().saldoCorrente);
+});
+
 test('frasi motivazionali: soglie negative sotto, positive sopra', () => {
   const f = [{ soglia: 0, testo: 'pari' }, { soglia: -500, testo: 'sotto' }, { soglia: -1000, testo: 'molto sotto' }, { soglia: 500, testo: 'sopra' }];
   assert.equal(M.frasePer(-2000, f), 'molto sotto'); // sotto entrambe le negative: la più bassa
