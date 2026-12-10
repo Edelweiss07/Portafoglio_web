@@ -296,6 +296,28 @@ function cambiaCD(tipo, fn) {
 const piccola = (etichetta, v, calcolato = false) => riga(etichetta, v, calcolato);
 const finanziamenti = () => stato.finanziamenti || [];
 
+/** Riga Extra (voci straordinarie) o Periodico della scheda del mese: toccandola si apre l'elenco delle voci. */
+const rigaVoci = (etichetta, v, k, tipo) =>
+  `<button type="button" class="riga calcolata riga-tocca" data-voci-mese="${k}" data-voci-tipo="${tipo}"
+    aria-label="${esc(etichetta)}: mostra le singole voci"><span>${esc(etichetta)}${ICONE.destra}</span><span class="${classeImporto(v)}">${euro(v)}</span></button>`;
+
+/** Sottofinestra con le singole voci periodiche o straordinarie di un mese. */
+function dialogoVociMese(k, tipo) {
+  const ym = M.parseChiave(k);
+  const r = righe.find((x) => x.chiave === k);
+  const voci = M.vociDelMese(stato, ym, tipo).filter((v) => v.importo);
+  const periodiche = tipo === 'PERIODICO';
+  const totale = r ? (periodiche ? r.periodico : r.extraVoci) : voci.reduce((a, v) => a + v.importo, 0);
+  apriModale({
+    titolo: `${periodiche ? 'Voci periodiche' : 'Voci straordinarie'} – ${meseTxt(ym)}`,
+    corpo: `${voci.length ? voci.map((v) => riga(v.nome || '(senza nome)', v.importo)).join('')
+      : '<p class="nota">Nessuna voce in questo mese.</p>'}
+      <hr>${rigaValore(periodiche ? 'Periodico' : 'Extra (voci straordinarie)', totale, { grande: true })}
+      <p class="nota">Le voci si modificano nella scheda Voci.</p>`,
+    azioni: [{ testo: 'Chiudi', tipo: 'testo' }],
+  });
+}
+
 function righeFinanziamenti(r) {
   const fin = finanziamenti();
   if (fin.length <= 1) {
@@ -328,8 +350,8 @@ function cardMese(r, est, mm) {
     ${piccola('Entrate nette', r.entrate)}${piccola('Spese fisse', -r.spese)}
     ${piccola('Utile (entrate − spese)', r.utile, true)}
     ${r.extraManuale ? piccola('Extra (Disponibilità riportata)', r.extraManuale) : ''}
-    ${r.extraVoci ? piccola('Extra (voci straordinarie)', r.extraVoci, true) : ''}
-    ${r.periodico ? piccola('Periodico', r.periodico, true) : ''}
+    ${r.extraVoci ? rigaVoci('Extra (voci straordinarie)', r.extraVoci, r.chiave, 'EXTRA') : ''}
+    ${r.periodico ? rigaVoci('Periodico', r.periodico, r.chiave, 'PERIODICO') : ''}
     ${r.estinzione ? piccola('Estinzione finanziamenti', -r.estinzione, true) : ''}
     ${r.rateRisparmiate ? piccola('Rate risparmiate (finanziamenti estinti)', r.rateRisparmiate, true) : ''}
 <hr>
@@ -1186,6 +1208,7 @@ document.addEventListener('click', (ev) => {
     });
     return;
   }
+  if (t.dataset.vociMese) { dialogoVociMese(t.dataset.vociMese, t.dataset.vociTipo); return; }
   if (t.dataset.vaiMese) { vaiAMese(t.dataset.vaiMese); return; }
   if (t.dataset.modificaFin) { dialogoFinanziamento(finanziamenti().find((x) => x.id === t.dataset.modificaFin), false); return; }
   if (t.dataset.espandiMese) {

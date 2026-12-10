@@ -135,6 +135,16 @@ test('al cambio mese le voci del mese nuovo si aggiungono a crediti e debiti', (
   assert.equal(M.aperturaApp(dopo, { y: 2026, m: 3 }).stato, dopo);
 });
 
+test('vociDelMese: singole voci che compongono Periodico ed Extra', () => {
+  const s = stato();
+  s.voci.push({ id: 'z', nome: 'Vecchia', importo: -50, tipo: 'EXTRA', mesi: ['2026-03'], anno: 2025 });
+  assert.deepEqual(M.vociDelMese(s, { y: 2026, m: 3 }, 'EXTRA').map((v) => v.id), ['b']);
+  assert.deepEqual(M.vociDelMese(s, { y: 2026, m: 3 }, 'PERIODICO'), []);
+  assert.deepEqual(M.vociDelMese(s, { y: 2026, m: 2 }, 'PERIODICO').map((v) => v.id), ['a']);
+  const r = riga(s, 3);
+  vicino(M.vociDelMese(s, r.ym, 'EXTRA').reduce((a, v) => a + v.importo, 0), r.extraVoci);
+});
+
 test('apertura nello stesso mese non aggiunge crediti e debiti', () => {
   const a = M.aperturaApp({ ...stato(), ultimoMeseAperto: '2026-02' }, { y: 2026, m: 2 });
   assert.deepEqual(a.stato.saldoCorrente, stato().saldoCorrente);

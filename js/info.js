@@ -98,6 +98,7 @@ Formule:
 • Utile = Entrate nette − Spese fisse.
 • Periodico = somma delle voci periodiche attive nel mese.
 Le entrate e uscite una tantum si inseriscono come voci straordinarie nella scheda Voci.
+Nella scheda di un mese tocca "Extra (voci straordinarie)" o "Periodico" per vedere le singole voci che compongono il totale.
 
 • Extra (Disponibilità riportata): a inizio mese la Disponibilità del mese finito viene sommata qui in automatico.
 • Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico (− residuo pagato e + rate risparmiate, se hai attivato l'estinzione di un finanziamento).

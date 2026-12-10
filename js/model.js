@@ -477,14 +477,22 @@ export function chiudiMese(s, mese) {
 }
 
 /**
+ * Voci periodiche e straordinarie attive nel mese (stessa regola della proiezione).
+ * tipo: 'PERIODICO' | 'EXTRA' | null (tutte).
+ */
+export function vociDelMese(s, mese, tipo = null) {
+  const k = chiave(mese.y, mese.m);
+  return s.voci.filter((v) => v.mesi.includes(k) && (!tipo || v.tipo === tipo) &&
+    (v.tipo === 'PERIODICO' || v.anno == null || v.anno === mese.y));
+}
+
+/**
  * Aggiunge ai Crediti (importo positivo) e ai Debiti (importo negativo) le voci periodiche e
  * straordinarie attive nel mese, una per voce, con il nome della voce come commento.
  * I crediti e debiti già presenti restano come sono. Restituisce { stato, aggiunte }.
  */
 export function vociDelMeseInCD(s, mese) {
-  const k = chiave(mese.y, mese.m);
-  const attive = s.voci.filter((v) => v.mesi.includes(k) && v.importo &&
-    (v.tipo === 'PERIODICO' || v.anno == null || v.anno === mese.y));
+  const attive = vociDelMese(s, mese).filter((v) => v.importo);
   if (!attive.length) return { stato: s, aggiunte: 0 };
   const n = clona(s);
   const c = n.saldoCorrente;
