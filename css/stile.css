@@ -125,6 +125,13 @@ p { margin: 6px 0; }
 .riga.calcolata { font-weight: 700; }
 .riga.calcolata > span:first-child { color: inherit; }
 .riga.grande { font-size: 1.12rem; padding: 5px 0; }
+.riga-tocca {
+  width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left;
+  cursor: pointer; border-radius: 6px;
+}
+.riga-tocca:hover, .riga-tocca:focus-visible { background: var(--bordo); }
+.riga-tocca > span:first-child { display: inline-flex; align-items: center; gap: 2px; }
+.riga-tocca svg { width: 18px; height: 18px; opacity: 0.6; }
 .scheda.evidenziata .riga > span:first-child { color: inherit; }
 
 .frase { font-style: italic; text-align: center; font-size: 1.05rem; margin-top: 10px; }

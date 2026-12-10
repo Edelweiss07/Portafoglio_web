@@ -33,7 +33,7 @@ export const INFO = {
 3. Se hai salvadanai con un obiettivo, ne vedi l'avanzamento.
 4. In Crediti e Debiti segni i soldi che devi ricevere o pagare: entrano nel Saldo netto.
 
-A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.
+A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra e le voci periodiche e straordinarie del mese nuovo vengono aggiunte a Crediti (entrate) e Debiti (uscite), una per voce. I crediti e debiti che c'erano già restano come sono.
 
 ${GRASSETTO}`],
 
@@ -58,6 +58,7 @@ Il plafond delle carte si imposta in Impostazioni. I soldi che devi ricevere o p
 • Tocca "+ Aggiungi credito" per una nuova voce: scrivi l'importo e, a lato, un breve commento per ricordarti di cosa si tratta.
 • Il cestino elimina la voce. Quando il credito arriva sul conto, eliminalo e aggiorna il Saldo corrente.
 • Crediti totali = somma di tutte le voci. Si aggiunge al Saldo netto.
+• A inizio mese le voci periodiche e straordinarie positive del mese vengono aggiunte qui in automatico, con il nome della voce come commento.
 
 ${GRASSETTO}`],
 
@@ -65,6 +66,7 @@ ${GRASSETTO}`],
 • Tocca "+ Aggiungi debito" per una nuova voce: scrivi l'importo (positivo) e, a lato, un breve commento.
 • Il cestino elimina la voce. Quando il debito esce dal conto, eliminalo e aggiorna il Saldo corrente.
 • Debiti totali = somma di tutte le voci. Si toglie dal Saldo netto.
+• A inizio mese le voci periodiche e straordinarie negative del mese vengono aggiunte qui in automatico, con il nome della voce come commento.
 Le spese con le carte di credito non vanno qui: si contano con il Residuo carte.
 
 ${GRASSETTO}`],
@@ -96,6 +98,7 @@ Formule:
 • Utile = Entrate nette − Spese fisse.
 • Periodico = somma delle voci periodiche attive nel mese.
 Le entrate e uscite una tantum si inseriscono come voci straordinarie nella scheda Voci.
+Nella scheda di un mese tocca "Extra (voci straordinarie)" o "Periodico" per vedere le singole voci che compongono il totale.
 
 • Extra (Disponibilità riportata): a inizio mese la Disponibilità del mese finito viene sommata qui in automatico.
 • Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico (− residuo pagato e + rate risparmiate, se hai attivato l'estinzione di un finanziamento).

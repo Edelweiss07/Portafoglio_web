@@ -15,6 +15,8 @@ Voci periodiche e straordinarie, Salvadanai con obiettivi, frasi motivazionali, 
 - **Minimo e massimo della proiezione**: nella scheda Proiezione il mese con il Saldo contabile più basso
   e quello con il più alto di tutto il periodo sono segnati sul grafico (Min / Max), hanno un'etichetta
   nell'elenco dei mesi e una scheda dedicata con la frase motivazionale; toccandoli si apre quel mese.
+- **Dettaglio delle voci del mese**: nella scheda di un mese della Proiezione, toccando "Extra (voci straordinarie)"
+  o "Periodico" si apre una finestra con le singole voci straordinarie o periodiche del mese e il totale.
 - **Scheda Obiettivi**: un unico posto per le frasi motivazionali della Home, dei salvadanai e del
   minimo e massimo della proiezione, con l'anteprima della frase che compare adesso.
 - **Scelta di dove salvare** a ogni esportazione (backup ed Excel): su computer la finestra "Salva con nome",
@@ -85,7 +87,10 @@ un backup. Salva il file in un posto sicuro (File, iCloud Drive, Google Drive, e
 - Spese carte attuali = Plafond − Residuo carte
 - Saldo disponibile = Saldo netto − Spese carte attuali
 - Disponibilità = Saldo disponibile − Target saldo (Saldo contabile previsto per il mese corrente)
-- A inizio mese, alla prima apertura, la Disponibilità del mese finito viene sommata all'Extra di quel mese.
+- A inizio mese, alla prima apertura, la Disponibilità del mese finito viene sommata all'Extra di quel mese;
+  poi ogni voce periodica o straordinaria attiva nel mese nuovo viene aggiunta come voce di Crediti (importo positivo)
+  o di Debiti (importo negativo, segnato in positivo), con il nome della voce come commento. I crediti e debiti già
+  presenti non vengono toccati.
 
 ## Struttura
 
