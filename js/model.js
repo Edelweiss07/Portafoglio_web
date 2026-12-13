@@ -59,7 +59,8 @@ export function vuoto(oggi) {
     versione: VERSIONE_DATI,
     impostazioni: {
       inizioAnno: oggi.y, inizioMese: oggi.m, fineAnno: oggi.y + 3,
-      saldoIniziale: 0, plafondCarte: 1600, frasi: clona(FRASI_PREDEFINITE),
+      saldoIniziale: 0, plafondCarte: 1600, carte: [{ id: 'k1', nome: 'Carta di credito', plafond: 1600 }],
+      frasi: clona(FRASI_PREDEFINITE),
       frasiMinimo: clona(FRASI_MINIMO_PREDEFINITE), frasiMassimo: clona(FRASI_MASSIMO_PREDEFINITE),
     },
     saldoCorrente: { saldo: 0, residuoCarte: 0, crediti: [], debiti: [] },
@@ -96,8 +97,9 @@ export function daCompilazione(r, oggi) {
   s.impostazioni = {
     ...s.impostazioni,
     inizioAnno: inizio.y, inizioMese: inizio.m, fineAnno,
-    saldoIniziale: r.saldoIniziale || 0, plafondCarte: r.plafond || 0,
+    saldoIniziale: r.saldoIniziale || 0,
   };
+  s.impostazioni = { ...s.impostazioni, ...conCarte(carteDaTotale(r.plafond, r.carte)) };
   if (Array.isArray(r.frasi)) s.impostazioni.frasi = clona(r.frasi);
   if (Array.isArray(r.frasiMinimo)) s.impostazioni.frasiMinimo = clona(r.frasiMinimo);
   if (Array.isArray(r.frasiMassimo)) s.impostazioni.frasiMassimo = clona(r.frasiMassimo);
@@ -124,10 +126,14 @@ export function daCompilazione(r, oggi) {
   for (const v of r.periodiche || []) {
     if (!v.nome?.trim() || !v.importo) continue;
     const mesi = [];
+    const anni = Array.isArray(v.anni) ? v.anni : null;
     for (let y = inizio.y; y <= fineAnno; y++) {
+      if (anni && !anni.includes(y)) continue;
       for (const m of mesiAnno(v)) if (indice({ y, m }) >= indice(inizio)) mesi.push(chiave(y, m));
     }
-    s.voci.push({ id: v.id || nuovoId('p'), nome: v.nome.trim(), importo: segno(v), tipo: 'PERIODICO', mesi });
+    const voce = { id: v.id || nuovoId('p'), nome: v.nome.trim(), importo: segno(v), tipo: 'PERIODICO', mesi };
+    if (anni) voce.anni = [...anni];
+    s.voci.push(voce);
   }
   for (const v of r.straordinarie || []) {
     if (!v.nome?.trim() || !v.importo) continue;
@@ -212,7 +218,7 @@ export function aCompilazione(s, oggi) {
     };
   };
   const periodiche = s.voci.filter((v) => v.tipo === 'PERIODICO')
-    .map((v) => ({ ...daVoce(v), scelta: v.mesi.length > 0 && v.importo !== 0 }));
+    .map((v) => ({ ...daVoce(v), scelta: v.mesi.length > 0 && v.importo !== 0, ...(v.anni ? { anni: [...v.anni] } : {}) }));
   const straordinarie = s.voci.filter((v) => v.tipo === 'EXTRA' && v.importo !== 0).map((v) => ({
     ...daVoce(v), anno: v.anno ?? (v.mesi[0] ? parseChiave(v.mesi[0]).y : inizio.y),
   }));
@@ -239,7 +245,7 @@ export function aCompilazione(s, oggi) {
       crediti: totaleVoci(s.saldoCorrente.crediti), creditiElenco: clona(s.saldoCorrente.crediti || []),
       debiti: totaleVoci(s.saldoCorrente.debiti), debitiElenco: clona(s.saldoCorrente.debiti || []),
     },
-    plafond: imp.plafondCarte,
+    plafond: imp.plafondCarte, carte: clona(imp.carte || []),
     periodiche, straordinarie, salvadanai,
     frasi: clona(imp.frasi), frasiMinimo: clona(imp.frasiMinimo || FRASI_MINIMO_PREDEFINITE), frasiMassimo: clona(imp.frasiMassimo || FRASI_MASSIMO_PREDEFINITE),
     mesiPrecedenti: clona(s.mesi),
@@ -418,6 +424,52 @@ export function estinzioni(s, righe, oggi) {
 
 // ---------- Home ----------
 
+// ---------- Carte di credito ----------
+
+/** Somma dei plafond delle carte di credito. */
+export function plafondTotale(carte) {
+  return (carte || []).reduce((a, c) => a + (Number(c.plafond) || 0), 0);
+}
+
+/** Campi delle impostazioni per un elenco di carte: l'elenco e il plafond totale (quello letto dall'app Android). */
+function conCarte(carte) {
+  return { carte, plafondCarte: plafondTotale(carte) };
+}
+
+/** Elenco delle carte da un plafond totale: quello precedente se il totale è lo stesso, altrimenti una carta sola. */
+function carteDaTotale(totale, carte) {
+  const t = Number(totale) || 0;
+  if (Array.isArray(carte) && Math.abs(plafondTotale(carte) - t) < 0.005) return clona(carte);
+  return t ? [{ id: 'k1', nome: 'Carta di credito', plafond: t }] : [];
+}
+
+/** Una carta nuova, con un id diverso da quelli dell'elenco. */
+export function nuovaCarta(carte) {
+  const usati = new Set((carte || []).map((x) => x.id));
+  let n = (carte || []).length + 1;
+  while (usati.has(`k${n}`)) n++;
+  return { id: `k${n}`, nome: `Carta ${n}`, plafond: 0 };
+}
+
+/** Stato con un nuovo elenco di carte (il plafond totale si aggiorna). */
+export function impostaCarte(s, carte) {
+  return { ...s, impostazioni: { ...s.impostazioni, ...conCarte(clona(carte)) } };
+}
+
+/**
+ * Aggiunge ai Debiti il plafond di ogni carta di credito (plafond > 0), con il nome della carta
+ * nel commento. Restituisce { stato, aggiunte }.
+ */
+export function plafondInDebiti(s) {
+  const carte = (s.impostazioni.carte || []).filter((c) => c.plafond > 0);
+  if (!carte.length) return { stato: s, aggiunte: 0 };
+  const n = clona(s);
+  const c = n.saldoCorrente;
+  c.debiti = c.debiti || [];
+  for (const k of carte) c.debiti.push({ ...nuovaVoceCD(c.debiti, 'd'), importo: k.plafond, nota: `Plafond ${k.nome}`.slice(0, 60) });
+  return { stato: n, aggiunte: carte.length };
+}
+
 /** Somma degli importi di un elenco di Crediti o di Debiti. */
 export function totaleVoci(elenco) {
   return (elenco || []).reduce((a, x) => a + (Number(x.importo) || 0), 0);
@@ -507,9 +559,10 @@ export function vociDelMeseInCD(s, mese) {
 
 /**
  * All'apertura dell'app: se il mese è cambiato dall'ultima apertura, chiude l'ultimo mese aperto
- * e poi aggiunge ai Crediti e ai Debiti le voci periodiche e straordinarie del mese nuovo
- * (dopo la chiusura, così non cambiano la Disponibilità del mese chiuso).
- * Restituisce { stato, chiusura } dove chiusura = { mese, importo, vociAggiunte } oppure null.
+ * e poi aggiunge ai Crediti e ai Debiti le voci periodiche e straordinarie del mese nuovo e ai
+ * Debiti il plafond di ogni carta di credito (dopo la chiusura, così non cambiano la Disponibilità
+ * del mese chiuso).
+ * Restituisce { stato, chiusura } dove chiusura = { mese, importo, vociAggiunte, carteAggiunte } oppure null.
  */
 export function aperturaApp(s, oggi) {
   const k = chiave(oggi.y, oggi.m);
@@ -521,8 +574,12 @@ export function aperturaApp(s, oggi) {
   }
   const d = riepilogo(s, ultimo).disponibilita;
   const { stato: conVoci, aggiunte } = vociDelMeseInCD(chiudiMese(s, ultimo), oggi);
-  const chiuso = { ...conVoci, ultimoMeseAperto: k };
-  return { stato: chiuso, chiusura: d == null ? null : { mese: ultimo, importo: d, vociAggiunte: aggiunte } };
+  const { stato: conCarteDebiti, aggiunte: carte } = plafondInDebiti(conVoci);
+  const chiuso = { ...conCarteDebiti, ultimoMeseAperto: k };
+  return {
+    stato: chiuso,
+    chiusura: d == null ? null : { mese: ultimo, importo: d, vociAggiunte: aggiunte, carteAggiunte: carte },
+  };
 }
 
 /**
@@ -646,14 +703,18 @@ export function salvaMese(s, ym, extra, rate, cambi, applica) {
 
 /**
  * Attiva o disattiva un mese di una voce.
- * Le voci periodiche si ripetono: se si passa fineAnno, il cambio vale per l'anno ym.y
- * e per tutti gli anni successivi fino a fineAnno (gli anni precedenti restano com'erano).
+ * Senza fineAnno il cambio vale solo per l'anno ym.y (voci già esistenti).
+ * Con fineAnno (voce periodica nuova) vale per l'anno ym.y e per tutti gli anni successivi
+ * fino a fineAnno (gli anni precedenti restano com'erano).
+ * Una periodica limitata ad alcuni anni (campo anni) non cambia negli altri.
  */
 export function toggle(voce, ym, on, fineAnno) {
   if (voce.tipo === 'EXTRA' && voce.anno != null && voce.anno !== ym.y) return voce;
+  if (!voceNellAnno(voce, ym.y)) return voce;
   const set = new Set(voce.mesi);
   const ultimo = voce.tipo === 'PERIODICO' && fineAnno > ym.y ? fineAnno : ym.y;
   for (let y = ym.y; y <= ultimo; y++) {
+    if (!voceNellAnno(voce, y)) continue;
     const k = chiave(y, ym.m);
     if (on) set.add(k); else set.delete(k);
   }
@@ -678,10 +739,18 @@ export function cambiaFineAnno(s, nuovoFine) {
   if (nuovoFine > vecchio) {
     n.voci = n.voci.map((v) => {
       if (v.tipo !== 'PERIODICO') return v;
+      // una periodica limitata ad alcuni anni continua solo se comprende il vecchio ultimo anno
+      if (v.anni && !v.anni.includes(vecchio)) return v;
       const schema = v.mesi.filter((k) => k.startsWith(prefisso(vecchio))).map((k) => k.slice(5));
       const nuovi = [];
-      for (let y = vecchio + 1; y <= nuovoFine; y++) schema.forEach((mm) => nuovi.push(prefisso(y) + mm));
-      return { ...v, mesi: [...new Set([...v.mesi, ...nuovi])].sort() };
+      const anniNuovi = [];
+      for (let y = vecchio + 1; y <= nuovoFine; y++) {
+        anniNuovi.push(y);
+        schema.forEach((mm) => nuovi.push(prefisso(y) + mm));
+      }
+      const nv = { ...v, mesi: [...new Set([...v.mesi, ...nuovi])].sort() };
+      if (v.anni) nv.anni = [...new Set([...v.anni, ...anniNuovi])].sort((a, b) => a - b);
+      return nv;
     });
   }
   return n;
@@ -699,7 +768,8 @@ export function copiaAnnoPrecedente(voce, anno) {
 export function cambiaTipo(voce, nuovo, anno) {
   if (voce.tipo === nuovo) return voce;
   if (nuovo === 'EXTRA') {
-    return { ...voce, tipo: 'EXTRA', anno, mesi: voce.mesi.filter((k) => k.startsWith(prefisso(anno))) };
+    const { anni: _scarta, ...resto } = voce;
+    return { ...resto, tipo: 'EXTRA', anno, mesi: voce.mesi.filter((k) => k.startsWith(prefisso(anno))) };
   }
   const { anno: _scarta, ...resto } = voce;
   return { ...resto, tipo: 'PERIODICO' };
@@ -719,6 +789,79 @@ export function salvaVoce(s, voce) {
 
 export function eliminaVoce(s, id) {
   return { ...s, voci: s.voci.filter((v) => v.id !== id) };
+}
+
+/** Anni del periodo della proiezione. */
+const anniPeriodo = (s) => {
+  const a = [];
+  for (let y = s.impostazioni.inizioAnno; y <= s.impostazioni.fineAnno; y++) a.push(y);
+  return a;
+};
+
+/**
+ * true se la voce appartiene all'anno: una straordinaria al suo anno; una periodica a tutti gli
+ * anni, o solo a quelli del campo anni se c'è (dopo una modifica o un'eliminazione di un solo anno).
+ */
+export function voceNellAnno(v, anno) {
+  if (v.tipo === 'EXTRA') return v.anno == null || v.anno === anno;
+  return !Array.isArray(v.anni) || v.anni.includes(anno);
+}
+
+/** Anni del periodo, diversi da anno, a cui appartiene una voce periodica ([] per le straordinarie). */
+export function altriAnniVoce(s, v, anno) {
+  if (v.tipo !== 'PERIODICO') return [];
+  return anniPeriodo(s).filter((y) => y !== anno && voceNellAnno(v, y));
+}
+
+const senzaAnno = (mesi, anno) => mesi.filter((k) => !k.startsWith(prefisso(anno)));
+const soloAnno = (mesi, anno) => mesi.filter((k) => k.startsWith(prefisso(anno)));
+
+/**
+ * Salva le modifiche a una voce esistente fatte guardando l'anno indicato.
+ * Per una voce periodica le modifiche valgono solo per quell'anno: i mesi degli altri anni restano
+ * quelli di prima; se cambiano nome, importo o tipo e la voce appartiene anche ad altri anni,
+ * la voce si divide: negli altri anni resta com'era, per quell'anno nasce una voce nuova
+ * (subito dopo nell'elenco) con i valori modificati.
+ * Le straordinarie appartengono già a un solo anno e si salvano come sono.
+ */
+export function modificaVoceNellAnno(s, originale, modificata, anno) {
+  if (originale.tipo !== 'PERIODICO') return salvaVoce(s, modificata);
+  const altri = altriAnniVoce(s, originale, anno);
+  const cambiata = modificata.nome !== originale.nome || modificata.importo !== originale.importo ||
+    modificata.tipo !== originale.tipo;
+  if (!altri.length || (!cambiata)) {
+    // gli altri anni restano come prima
+    const voce = modificata.tipo === 'PERIODICO'
+      ? { ...modificata, mesi: [...senzaAnno(originale.mesi, anno), ...soloAnno(modificata.mesi, anno)].sort() }
+      : modificata;
+    return salvaVoce(s, voce);
+  }
+  const usati = new Set(s.voci.map((v) => v.id));
+  let id = `${originale.id}_${anno}`;
+  while (usati.has(id)) id += '_';
+  const restante = { ...originale, anni: altri, mesi: senzaAnno(originale.mesi, anno) };
+  const nuova = { ...modificata, id, mesi: soloAnno(modificata.mesi, anno).sort() };
+  if (nuova.tipo === 'PERIODICO') nuova.anni = [anno];
+  else {
+    delete nuova.anni;
+    nuova.anno = anno;
+  }
+  const n = clona(s);
+  const i = n.voci.findIndex((v) => v.id === originale.id);
+  n.voci.splice(i, 1, restante, nuova);
+  return n;
+}
+
+/**
+ * Elimina una voce guardando l'anno indicato: una periodica che appartiene anche ad altri anni
+ * viene tolta solo da quell'anno (negli altri resta com'era); altrimenti viene eliminata del tutto.
+ */
+export function eliminaVoceNellAnno(s, id, anno) {
+  const v = s.voci.find((x) => x.id === id);
+  if (!v) return s;
+  const altri = altriAnniVoce(s, v, anno);
+  if (!altri.length) return eliminaVoce(s, id);
+  return { ...s, voci: s.voci.map((x) => (x.id === id ? { ...x, anni: altri, mesi: senzaAnno(x.mesi, anno) } : x)) };
 }
 
 /**
@@ -831,6 +974,10 @@ export function normalizza(o) {
     if (anno != null) mesi = mesi.filter((k) => k.startsWith(prefisso(anno)));
     const voce = { id: String(v.id), nome: String(v.nome), importo: num(v.importo), tipo, mesi: mesi.sort() };
     if (tipo === 'EXTRA') voce.anno = anno;
+    // solo web app: periodica limitata ad alcuni anni
+    if (tipo === 'PERIODICO' && Array.isArray(v.anni)) {
+      voce.anni = [...new Set(v.anni.filter((y) => Number.isInteger(y)))].sort((a, b) => a - b);
+    }
     return voce;
   });
   const salvadanai = Array.isArray(o.salvadanai)
@@ -888,7 +1035,12 @@ export function normalizza(o) {
     impostazioni: {
       inizioAnno, inizioMese, fineAnno: num(i.fineAnno, inizioAnno),
       saldoIniziale: num(i.saldoIniziale),
-      plafondCarte: num(i.plafondCarte), frasi: Array.isArray(i.frasi) ? i.frasi : clona(FRASI_PREDEFINITE),
+      // carte: elenco (web app); l'app Android ha solo il plafond totale
+      ...conCarte(carteDaTotale(num(i.plafondCarte),
+        Array.isArray(i.carte) ? i.carte.filter((x) => x && typeof x === 'object').map((x, j) => ({
+          id: String(x.id ?? `k${j + 1}`), nome: String(x.nome ?? `Carta ${j + 1}`), plafond: num(x.plafond),
+        })) : null)),
+      frasi: Array.isArray(i.frasi) ? i.frasi : clona(FRASI_PREDEFINITE),
       // non esistono nell'app Android né nei backup precedenti: si parte dalle predefinite
       frasiMinimo: Array.isArray(i.frasiMinimo) ? i.frasiMinimo : clona(FRASI_MINIMO_PREDEFINITE),
       frasiMassimo: Array.isArray(i.frasiMassimo) ? i.frasiMassimo : clona(FRASI_MASSIMO_PREDEFINITE),

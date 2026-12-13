@@ -11,7 +11,7 @@ import {
   sezione, testoHtml,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.5.2';
+export const VERSIONE_APP = '1.5.3';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -232,8 +232,20 @@ function sezioneCD(tipo) {
       <button type="button" class="icona-btn" data-cd-elimina="${tipo}" data-cd-id="${esc(x.id)}" aria-label="Elimina ${d.singolare}">${ICONE.cestino}</button>
     </div>`).join('')}</div>` : `<p class="nota">Nessun ${d.singolare}.</p>`}
     <button type="button" class="btn btn-testo" data-cd-aggiungi="${tipo}">+ Aggiungi ${d.singolare}</button>
-    <hr><div id="totale-${tipo}">${totaleCD(tipo)}</div>`, { info: d.info, id: `home-${tipo}` });
+    <hr><div id="totale-${tipo}">${totaleCD(tipo)}</div>`, { info: d.info, id: `home-${tipo}`, espandibile: espandi(`home:${tipo}`, riassuntoHome[tipo]()) });
 }
+
+/** Riassunti delle schede comprimibili della Home (si vedono anche a scheda chiusa). */
+const riassuntoHome = {
+  salvadanai: () => {
+    const n = stato.salvadanai.filter((sv) => sv.obiettivo > 0).length;
+    return `${n} ${n === 1 ? 'obiettivo' : 'obiettivi'}`;
+  },
+  correnti: () => `Saldo ${euro(stato.saldoCorrente.saldo)} · residuo carte ${euro(stato.saldoCorrente.residuoCarte)}`,
+  crediti: () => `Totale ${euro(M.totaleVoci(stato.saldoCorrente.crediti))}`,
+  debiti: () => `Totale ${euro(M.totaleVoci(stato.saldoCorrente.debiti))}`,
+  calcoli: () => `Saldo disponibile ${euro(M.riepilogo(stato, oggi(), righe).saldoDisponibile)}`,
+};
 
 function paginaHome() {
   const o = oggi();
@@ -243,17 +255,18 @@ function paginaHome() {
   return `<div class="contenuto">
     <h2 class="mese-corrente">${meseTxt(o)}</h2>
     ${ch ? `<div class="banner"><strong>${meseTxt(ch.mese)} chiuso</strong>
-      <p>La Disponibilità di fine mese (${euro(ch.importo)}) è stata riportata su Extra e la proiezione è stata ricalcolata.${ch.vociAggiunte ? ` ${ch.vociAggiunte === 1 ? 'La voce periodica o straordinaria di questo mese è stata aggiunta' : `Le ${ch.vociAggiunte} voci periodiche e straordinarie di questo mese sono state aggiunte`} a Crediti e Debiti.` : ''} Ora aggiorna i dati correnti.</p>
+      <p>La Disponibilità di fine mese (${euro(ch.importo)}) è stata riportata su Extra e la proiezione è stata ricalcolata.${ch.vociAggiunte ? ` ${ch.vociAggiunte === 1 ? 'La voce periodica o straordinaria di questo mese è stata aggiunta' : `Le ${ch.vociAggiunte} voci periodiche e straordinarie di questo mese sono state aggiunte`} a Crediti e Debiti.` : ''}${ch.carteAggiunte ? ` ${ch.carteAggiunte === 1 ? 'Il plafond della carta di credito è stato aggiunto' : `Il plafond delle ${ch.carteAggiunte} carte di credito è stato aggiunto`} ai Debiti.` : ''} Ora aggiorna i dati correnti.</p>
       <div class="destra"><button type="button" class="btn btn-testo" data-azione="nascondi-chiusura">OK</button></div></div>` : ''}
     ${sezione('Target del mese', homeTarget(), { evidenziata: true, info: 'targetMese', id: 'home-target' })}
-    ${avanz.length ? sezione('Obiettivi dei salvadanai', avanz.map(([sv, a]) => avanzamentoHtml(sv, a)).join('<hr>'), { info: 'salvadanaiHome' }) : ''}
+    ${avanz.length ? sezione('Obiettivi dei salvadanai', avanz.map(([sv, a]) => avanzamentoHtml(sv, a)).join('<hr>'),
+    { info: 'salvadanaiHome', espandibile: espandi('home:salvadanai', riassuntoHome.salvadanai()) }) : ''}
     ${sezione('Dati correnti (aggiornare manualmente)', `
       ${campo('Saldo corrente', c.saldo, 'data-corrente="saldo"')}
-      ${campo('Residuo carte', c.residuoCarte, 'data-corrente="residuoCarte"', `Plafond carte: ${euro(stato.impostazioni.plafondCarte)}`)}`,
-    { info: 'datiCorrenti' })}
+      ${campo('Residuo carte', c.residuoCarte, 'data-corrente="residuoCarte"', `Plafond carte: ${euro(stato.impostazioni.plafondCarte)}${(stato.impostazioni.carte || []).length > 1 ? ` (${stato.impostazioni.carte.length} carte)` : ''}`)}`,
+    { info: 'datiCorrenti', id: 'home-correnti', espandibile: espandi('home:correnti', riassuntoHome.correnti()) })}
     ${sezioneCD('crediti')}
     ${sezioneCD('debiti')}
-    ${sezione('Calcoli', homeCalcoli(), { info: 'calcoli', id: 'home-calcoli' })}
+    ${sezione('Calcoli', homeCalcoli(), { info: 'calcoli', id: 'home-calcoli', espandibile: espandi('home:calcoli', riassuntoHome.calcoli()) })}
     <p class="nota centro">A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.</p>
   </div>`;
 }
@@ -264,6 +277,11 @@ function collegaHome() {
     vista.querySelector('#home-target .scheda-corpo').innerHTML = homeTarget();
     vista.querySelector('#home-calcoli .scheda-corpo').innerHTML = homeCalcoli();
     for (const tipo of Object.keys(CD)) vista.querySelector(`#totale-${tipo}`).innerHTML = totaleCD(tipo);
+    // riassunti delle schede comprimibili
+    for (const k of ['correnti', 'crediti', 'debiti', 'calcoli']) {
+      const el = vista.querySelector(`#home-${k} .toggle-testi small`);
+      if (el) el.textContent = riassuntoHome[k]();
+    }
   };
   vista.querySelectorAll('[data-corrente]').forEach((inp) => inp.addEventListener('input', () => {
     const v = inp.value.trim() === '' ? 0 : parseNumero(inp.value);
@@ -542,7 +560,7 @@ function paginaVoci() {
     <button type="button" data-tipo-voci="PERIODICO" class="${tipo === 'PERIODICO' ? 'attiva' : ''}">Periodiche</button>
     <button type="button" data-tipo-voci="EXTRA" class="${tipo === 'EXTRA' ? 'attiva' : ''}">Straordinarie</button></div>`;
   return pagerAnni('voci', (anno) => {
-    const voci = stato.voci.filter((v) => v.tipo === tipo && (tipo === 'PERIODICO' || v.anno === anno));
+    const voci = stato.voci.filter((v) => v.tipo === tipo && M.voceNellAnno(v, anno));
     const totali = NOMI_MESI.map((_, i) => {
       const r = righe.find((x) => x.ym.y === anno && x.ym.m === i + 1);
       return r ? (tipo === 'PERIODICO' ? r.periodico : r.extraVoci) : null;
@@ -552,7 +570,7 @@ function paginaVoci() {
         <div class="totali-mesi">${totali.map((t, i) => `<div><span>${NOMI_MESI[i]}</span><strong class="${t != null ? classeImporto(t) : 'spento'}">${t == null ? '·' : compatto(t)}</strong></div>`).join('')}</div></section>
       <p class="nota">${tipo === 'EXTRA'
         ? `Spese o entrate una tantum del ${anno}: non si ripetono negli altri anni. Tocca un mese per inserirle nella proiezione.`
-        : 'Si ripetono negli anni: un mese attivato vale per l\'anno mostrato e per quelli successivi. Le spese di ogni mese (bollette, spesa…) vanno nelle Spese fisse, dai Parametri del mese in Proiezione.'}</p>
+        : 'Si ripetono negli anni. Modifiche, mesi attivati ed eliminazioni di una voce già esistente valgono solo per l\'anno mostrato; nelle voci nuove i mesi scelti valgono anche per gli anni successivi. Le spese di ogni mese (bollette, spesa…) vanno nelle Spese fisse, dai Parametri del mese in Proiezione.'}</p>
       ${voci.length ? '' : '<p class="vuoto">Nessuna voce in questo anno.</p>'}
       ${voci.length > 1 ? '<p class="nota">Tieni premuta la maniglia ≡ e trascina per cambiare l\'ordine.</p>' : ''}
       <div class="lista-voci">${voci.map((v) => `<section class="scheda voce" data-id-voce="${esc(v.id)}">
@@ -653,6 +671,10 @@ function dialogoVoce(voce, annoPagina, nuova) {
   let importo = Math.abs(voce.importo);
   let entrata = voce.importo > 0;
   const annoVisto = () => (lavoro.tipo === 'EXTRA' ? lavoro.anno ?? annoPagina : annoPagina);
+  // anni in cui la voce periodica esistente resta com'è
+  const altriAnni = nuova ? [] : M.altriAnniVoce(stato, voce, annoPagina);
+  // nelle voci nuove i mesi valgono anche per gli anni successivi; in quelle esistenti solo per l'anno mostrato
+  const fineToggle = nuova ? stato.impostazioni.fineAnno : undefined;
   const { el, chiudi } = apriModale({
     titolo: nuova ? 'Nuova voce' : 'Modifica voce',
     info: 'voci',
@@ -662,7 +684,9 @@ function dialogoVoce(voce, annoPagina, nuova) {
       {
         testo: 'Salva', tipo: 'primario', onClick: () => {
           if (!nome.trim()) { avviso('Inserisci un nome.'); return; }
-          aggiorna(M.salvaVoce(stato, { ...lavoro, nome: nome.trim(), importo: (entrata ? 1 : -1) * importo }));
+          const finale = { ...lavoro, nome: nome.trim(), importo: (entrata ? 1 : -1) * importo };
+          // voce esistente: le modifiche valgono solo per l'anno mostrato
+          aggiorna(nuova ? M.salvaVoce(stato, finale) : M.modificaVoceNellAnno(stato, voce, finale, annoPagina));
           chiudi();
         },
       },
@@ -679,15 +703,17 @@ function dialogoVoce(voce, annoPagina, nuova) {
       <div class="chips"><button type="button" data-tipo="PERIODICO" class="${lavoro.tipo === 'PERIODICO' ? 'on' : ''}">Periodica</button>
         <button type="button" data-tipo="EXTRA" class="${lavoro.tipo === 'EXTRA' ? 'on' : ''}">Straordinaria</button></div>
       ${lavoro.tipo !== voce.tipo && !nuova ? `<p class="avvertenza">${lavoro.tipo === 'EXTRA'
-        ? `Diventerà una voce del solo ${anno}: i mesi attivi negli altri anni verranno tolti.`
+        ? (altriAnni.length ? `Diventerà straordinaria solo nel ${anno}: negli altri anni resta periodica com'è.`
+          : `Diventerà una voce del solo ${anno}: i mesi attivi negli altri anni verranno tolti.`)
         : 'Diventerà una voce valida per tutti gli anni.'}</p>` : ''}
+      ${altriAnni.length && lavoro.tipo === voce.tipo ? `<p class="avvertenza">Le modifiche valgono solo per il ${annoPagina}: negli altri anni la voce resta com'è.</p>` : ''}
       ${lavoro.tipo === 'EXTRA' ? `<div class="selettore-anno"><span class="etichetta">Anno</span>
           <button type="button" class="icona-btn" data-anno-voce-sposta="-1" ${anno <= anni[0] ? 'disabled' : ''} aria-label="Anno precedente">${ICONE.sinistra}</button>
           <strong>${anno}</strong>
           <button type="button" class="icona-btn" data-anno-voce-sposta="1" ${anno >= anni[anni.length - 1] ? 'disabled' : ''} aria-label="Anno successivo">${ICONE.destra}</button></div>`
         : `<p class="etichetta">Mesi ${anno}</p>`}
       ${grigliaMesi(lavoro, anno, 'data-mese-voce')}
-      ${lavoro.tipo === 'PERIODICO' ? `<p class="nota">I mesi che tocchi valgono per il ${anno} e per gli anni successivi.</p>` : ''}
+      ${lavoro.tipo === 'PERIODICO' ? `<p class="nota">${nuova ? `I mesi che tocchi valgono per il ${anno} e per gli anni successivi.` : `I mesi che tocchi valgono solo per il ${anno}.`}</p>` : ''}
       <button type="button" class="btn btn-testo" data-tutti-mesi="on">Tutti i mesi</button>
       <button type="button" class="btn btn-testo" data-tutti-mesi="off">Nessun mese</button>
       ${lavoro.tipo === 'PERIODICO' ? `<button type="button" class="btn btn-testo" data-copia-anno>Copia mesi dal ${anno - 1}</button>` : ''}
@@ -709,13 +735,15 @@ function dialogoVoce(voce, annoPagina, nuova) {
     if (t.dataset.segno) entrata = t.dataset.segno === 'entrata';
     else if (t.dataset.tipo) lavoro = M.cambiaTipo(lavoro, t.dataset.tipo, anno);
     else if (t.dataset.annoVoceSposta) lavoro = M.cambiaAnno(lavoro, anno + Number(t.dataset.annoVoceSposta));
-    else if (t.dataset.meseVoce) lavoro = M.toggle(lavoro, { y: anno, m: Number(t.dataset.meseVoce) }, !t.classList.contains('on'), stato.impostazioni.fineAnno);
-    else if (t.dataset.tuttiMesi) lavoro = M.tuttiIMesi(lavoro, anno, t.dataset.tuttiMesi === 'on', stato.impostazioni.fineAnno);
+    else if (t.dataset.meseVoce) lavoro = M.toggle(lavoro, { y: anno, m: Number(t.dataset.meseVoce) }, !t.classList.contains('on'), fineToggle);
+    else if (t.dataset.tuttiMesi) lavoro = M.tuttiIMesi(lavoro, anno, t.dataset.tuttiMesi === 'on', fineToggle);
     else if (t.hasAttribute('data-copia-anno')) lavoro = M.copiaAnnoPrecedente(lavoro, anno);
     else if (t.hasAttribute('data-elimina-voce')) {
       conferma({
-        titolo: `Eliminare "${voce.nome}"?`, testo: 'La voce verrà tolta dalla proiezione.', ok: 'Elimina', pericolo: true,
-        onOk: () => { aggiorna(M.eliminaVoce(stato, voce.id)); chiudi(); },
+        titolo: altriAnni.length ? `Eliminare "${voce.nome}" dal ${annoPagina}?` : `Eliminare "${voce.nome}"?`,
+        testo: altriAnni.length ? `La voce verrà tolta solo dal ${annoPagina}: negli altri anni resta com'è.` : 'La voce verrà tolta dalla proiezione.',
+        ok: 'Elimina', pericolo: true,
+        onOk: () => { aggiorna(M.eliminaVoceNellAnno(stato, voce.id, annoPagina)); chiudi(); },
       });
       return;
     } else return;
@@ -856,13 +884,12 @@ function paginaImpostazioni() {
   return `<div class="contenuto">
     ${sezione('Voci', `<p class="nota">Spese ed entrate che non arrivano ogni mese: ${nPer} ${nPer === 1 ? 'periodica' : 'periodiche'}, ${nExtra} ${nExtra === 1 ? 'straordinaria' : 'straordinarie'}.</p>
       <button type="button" class="btn btn-contorno pieno" data-pagina="voci">${ICONE.lista}Gestisci le voci</button>`, { info: 'voci' })}
-    ${sezione('Periodo, valori di partenza e parametri', `<h4>Periodo della proiezione</h4>
+    ${sezione('Periodo e valori di partenza', `<h4>Periodo della proiezione</h4>
       <div class="due-colonne">${campo('Mese inizio', i.inizioMese, 'data-imp="inizioMese"')}${campo('Anno inizio', i.inizioAnno, 'data-imp="inizioAnno"')}</div>
       ${campo('Ultimo anno', i.fineAnno, 'data-imp="fineAnno"')}
       <h4>Valori di partenza</h4>
-      ${campo('Saldo contabile iniziale', i.saldoIniziale, 'data-imp="saldoIniziale"', "Alla fine del mese prima dell'inizio")}
-      <h4>Parametri</h4>
-      ${campo('Disponibilità carte (plafond)', i.plafondCarte, 'data-imp="plafondCarte"')}`, { info: 'datiGenerali' })}
+      ${campo('Saldo contabile iniziale', i.saldoIniziale, 'data-imp="saldoIniziale"', "Alla fine del mese prima dell'inizio")}`, { info: 'datiGenerali' })}
+    ${sezione('Carte di credito', sezioneCarte(), { info: 'carte', id: 'imp-carte' })}
     ${sezione('Finanziamenti', `${finanziamenti().length ? finanziamenti().map((f) => `<button type="button" class="riga-finanziamento" data-modifica-fin="${esc(f.id)}">
         <span><strong>${esc(f.nome)}</strong><small>Residuo iniziale ${euro(f.residuo)} · rata ${euro(f.rata)} al mese</small></span>${ICONE.matita}</button>`).join('')
     : '<p class="nota">Nessun finanziamento. Aggiungi prestiti e acquisti a rate per vedere il debito residuo e quando puoi estinguerli.</p>'}
@@ -882,7 +909,35 @@ function paginaImpostazioni() {
   </div>`;
 }
 
+/** Elenco delle carte di credito: nome e plafond di ognuna, poi il plafond totale. */
+function sezioneCarte() {
+  const carte = stato.impostazioni.carte || [];
+  return `${carte.length ? `<div class="elenco-carte">${carte.map((k) => `<div class="voce-carta">
+      <input type="text" autocomplete="off" maxlength="40" placeholder="Nome della carta" value="${esc(k.nome)}"
+        data-carta="${esc(k.id)}" data-carta-campo="nome" aria-label="Nome della carta">
+      <input type="text" inputmode="decimal" autocomplete="off" placeholder="Plafond" value="${esc(k.plafond ? numero(k.plafond) : '')}"
+        data-carta="${esc(k.id)}" data-carta-campo="plafond" aria-label="Plafond di ${esc(k.nome)}">
+      <button type="button" class="icona-btn" data-carta-elimina="${esc(k.id)}" aria-label="Elimina ${esc(k.nome)}">${ICONE.cestino}</button>
+    </div>`).join('')}</div>` : '<p class="nota">Nessuna carta di credito.</p>'}
+    <button type="button" class="btn btn-testo" data-azione="nuova-carta">+ Aggiungi carta</button>
+    <hr><div id="totale-carte">${rigaValore('Plafond totale', stato.impostazioni.plafondCarte, { grande: true })}</div>
+    <p class="nota">Il plafond totale serve a calcolare le Spese carte attuali. A inizio mese il plafond di ogni carta viene aggiunto ai Debiti.</p>`;
+}
+
 function collegaImpostazioni() {
+  vista.querySelectorAll('[data-carta]').forEach((inp) => inp.addEventListener('input', () => {
+    const { carta: id, cartaCampo: k } = inp.dataset;
+    let v = inp.value;
+    if (k === 'plafond') {
+      v = v.trim() === '' ? 0 : parseNumero(v);
+      if (v == null) return;
+      v = Math.abs(v);
+    }
+    stato = M.impostaCarte(stato, (stato.impostazioni.carte || []).map((x) => (x.id === id ? { ...x, [k]: v } : x)));
+    righe = M.proiezione(stato);
+    salva();
+    vista.querySelector('#totale-carte').innerHTML = rigaValore('Plafond totale', stato.impostazioni.plafondCarte, { grande: true });
+  }));
   vista.querySelectorAll('[data-imp]').forEach((inp) => inp.addEventListener('change', () => {
     const k = inp.dataset.imp;
     const v = inp.value.trim() === '' ? 0 : parseNumero(inp.value);
@@ -891,7 +946,7 @@ function collegaImpostazioni() {
       (k === 'inizioMese' && Number.isInteger(v) && v >= 1 && v <= 12) ||
       (k === 'inizioAnno' && Number.isInteger(v) && v >= 2000 && v <= 2100 && v <= i.fineAnno) ||
       (k === 'fineAnno' && Number.isInteger(v) && v >= i.inizioAnno && v <= 2100) ||
-      ['saldoIniziale', 'plafondCarte'].includes(k));
+      k === 'saldoIniziale');
     if (!ok) {
       avviso('Valore non valido.');
       inp.value = numero(i[k]);
@@ -1156,7 +1211,8 @@ document.addEventListener('click', (ev) => {
     const box = t.closest('[data-voce]');
     const voce = stato.voci.find((v) => v.id === box.dataset.voce);
     const anno = Number(box.dataset.annoVoce);
-    aggiorna(M.salvaVoce(stato, M.toggle(voce, { y: anno, m: Number(t.dataset.toggle) }, !t.classList.contains('on'), stato.impostazioni.fineAnno)));
+    // voce già esistente: il mese cambia solo nell'anno mostrato
+    aggiorna(M.salvaVoce(stato, M.toggle(voce, { y: anno, m: Number(t.dataset.toggle) }, !t.classList.contains('on'))));
     return;
   }
   if (t.dataset.modificaVoce) {
@@ -1208,6 +1264,14 @@ document.addEventListener('click', (ev) => {
     });
     return;
   }
+  if (t.dataset.cartaElimina) {
+    const id = t.dataset.cartaElimina;
+    const k = (stato.impostazioni.carte || []).find((x) => x.id === id);
+    const elimina = () => aggiorna(M.impostaCarte(stato, stato.impostazioni.carte.filter((x) => x.id !== id)));
+    if (!k?.plafond) { elimina(); return; }
+    conferma({ titolo: `Eliminare "${k.nome}"?`, testo: `Plafond ${euro(k.plafond)}`, ok: 'Elimina', pericolo: true, onOk: elimina });
+    return;
+  }
   if (t.dataset.vociMese) { dialogoVociMese(t.dataset.vociMese, t.dataset.vociTipo); return; }
   if (t.dataset.vaiMese) { vaiAMese(t.dataset.vaiMese); return; }
   if (t.dataset.modificaFin) { dialogoFinanziamento(finanziamenti().find((x) => x.id === t.dataset.modificaFin), false); return; }
@@ -1233,6 +1297,12 @@ document.addEventListener('click', (ev) => {
     case 'nuovo-salvadanaio':
       dialogoSalvadanaio({ id: `s${Date.now().toString(36)}`, nome: '', frasi: M.FRASI_SALVADANAIO_PREDEFINITE }, true);
       break;
+    case 'nuova-carta': {
+      const k = M.nuovaCarta(stato.impostazioni.carte);
+      aggiorna(M.impostaCarte(stato, [...(stato.impostazioni.carte || []), k]));
+      vista.querySelector(`[data-carta="${CSS.escape(k.id)}"][data-carta-campo="nome"]`)?.select();
+      break;
+    }
     case 'nuovo-finanziamento':
       dialogoFinanziamento({ id: `f${Date.now().toString(36)}`, nome: '', residuo: 0, rata: 0 }, true);
       break;

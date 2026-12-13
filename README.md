@@ -17,6 +17,8 @@ Voci periodiche e straordinarie, Salvadanai con obiettivi, frasi motivazionali, 
   nell'elenco dei mesi e una scheda dedicata con la frase motivazionale; toccandoli si apre quel mese.
 - **Dettaglio delle voci del mese**: nella scheda di un mese della Proiezione, toccando "Extra (voci straordinarie)"
   o "Periodico" si apre una finestra con le singole voci straordinarie o periodiche del mese e il totale.
+- **Home compatta**: all'apertura si vede solo il Target del mese; le altre schede si aprono e chiudono toccandone il titolo.
+- **Più carte di credito**: in Impostazioni → Carte di credito, ognuna con nome e plafond.
 - **Scheda Obiettivi**: un unico posto per le frasi motivazionali della Home, dei salvadanai e del
   minimo e massimo della proiezione, con l'anteprima della frase che compare adesso.
 - **Scelta di dove salvare** a ogni esportazione (backup ed Excel): su computer la finestra "Salva con nome",
@@ -84,13 +86,16 @@ un backup. Salva il file in un posto sicuro (File, iCloud Drive, Google Drive, e
 - Saldo netto totale = Saldo contabile − somma dei salvadanai − Residuo finanziamenti
 - Saldo netto = Saldo corrente − Debiti totali + Crediti totali
 - Crediti e Debiti sono elenchi di voci in Home (importo + breve commento); i totali sono la somma delle voci
+- Plafond = somma dei plafond delle carte di credito (Impostazioni → Carte di credito)
 - Spese carte attuali = Plafond − Residuo carte
 - Saldo disponibile = Saldo netto − Spese carte attuali
 - Disponibilità = Saldo disponibile − Target saldo (Saldo contabile previsto per il mese corrente)
 - A inizio mese, alla prima apertura, la Disponibilità del mese finito viene sommata all'Extra di quel mese;
   poi ogni voce periodica o straordinaria attiva nel mese nuovo viene aggiunta come voce di Crediti (importo positivo)
-  o di Debiti (importo negativo, segnato in positivo), con il nome della voce come commento. I crediti e debiti già
-  presenti non vengono toccati.
+  o di Debiti (importo negativo, segnato in positivo), con il nome della voce come commento, e il plafond di ogni
+  carta di credito viene aggiunto ai Debiti. I crediti e debiti già presenti non vengono toccati.
+- Voci periodiche: in una voce nuova i mesi scelti valgono anche per gli anni successivi; in una voce già esistente
+  modifiche ed eliminazione valgono solo per l'anno mostrato (la voce si divide: negli altri anni resta com'era).
 
 ## Struttura
 

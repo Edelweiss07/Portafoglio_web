@@ -95,6 +95,7 @@ export function fogliDati(s, oggi) {
     ['Ultimo anno', imp.fineAnno],
     ['Saldo contabile iniziale', e(imp.saldoIniziale)],
     ['Disponibilità carte (plafond)', e(imp.plafondCarte)],
+    ...(imp.carte || []).map((k) => [`Carta: ${k.nome}`, e(k.plafond)]),
     ['', ''],
     [h('Finanziamento'), h('Residuo iniziale'), h('Rata mensile'), h('Estinguibile da')],
     ...fin.map((f) => {
