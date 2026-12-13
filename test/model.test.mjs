@@ -507,3 +507,112 @@ test('crediti e debiti: migrazione, backup per Android e compilazione', () => {
   assert.deepEqual(M.nuovaVoceCD(s.saldoCorrente.crediti, 'c'), { id: 'c3', importo: 0, nota: '' });
   vicino(M.totaleVoci([{ importo: 1.5 }, { importo: 2 }, {}]), 3.5);
 });
+
+// ---------- Voci periodiche: modifiche ed eliminazioni di un solo anno ----------
+
+const triennale = () => ({
+  ...stato(),
+  impostazioni: { ...stato().impostazioni, fineAnno: 2028 },
+  voci: [{ id: 'a', nome: 'Assicurazione', importo: -300, tipo: 'PERIODICO', mesi: ['2026-02', '2027-02', '2028-02'] }],
+});
+
+test('modificare importo di una periodica esistente vale solo per l\'anno mostrato', () => {
+  const s = triennale();
+  const v = s.voci[0];
+  const n = M.modificaVoceNellAnno(s, v, { ...v, importo: -400 }, 2027);
+  assert.equal(n.voci.length, 2);
+  const [vecchia, nuova] = n.voci;
+  assert.deepEqual(vecchia.anni, [2026, 2028]);
+  assert.deepEqual(vecchia.mesi, ['2026-02', '2028-02']);
+  assert.equal(vecchia.importo, -300);
+  assert.deepEqual(nuova.anni, [2027]);
+  assert.deepEqual(nuova.mesi, ['2027-02']);
+  assert.equal(nuova.importo, -400);
+  assert.notEqual(nuova.id, vecchia.id);
+  // nella pagina di ogni anno compare una sola delle due
+  assert.deepEqual([2026, 2027, 2028].map((y) => n.voci.filter((x) => M.voceNellAnno(x, y)).map((x) => x.importo)), [[-300], [-400], [-300]]);
+  const r = M.proiezione(n);
+  assert.deepEqual(r.filter((x) => x.ym.m === 2).map((x) => x.periodico), [-300, -400, -300]);
+  // il backup conserva gli anni
+  assert.deepEqual(M.normalizza(JSON.parse(JSON.stringify(n))).voci.map((x) => x.anni), [[2026, 2028], [2027]]);
+});
+
+test('i mesi di una periodica esistente cambiano solo nell\'anno mostrato', () => {
+  const s = triennale();
+  const v = M.toggle(s.voci[0], { y: 2026, m: 5 }, true);
+  assert.deepEqual(v.mesi, ['2026-02', '2026-05', '2027-02', '2028-02']);
+  // voce nuova: con fineAnno si ripetono negli anni successivi
+  assert.deepEqual(M.toggle(s.voci[0], { y: 2027, m: 5 }, true, 2028).mesi, ['2026-02', '2027-02', '2027-05', '2028-02', '2028-05']);
+  // senza cambiare nome o importo la voce non si divide e gli altri anni restano com'erano
+  const n = M.modificaVoceNellAnno(s, s.voci[0], M.toggle(s.voci[0], { y: 2026, m: 5 }, true), 2026);
+  assert.equal(n.voci.length, 1);
+  assert.deepEqual(n.voci[0].mesi, ['2026-02', '2026-05', '2027-02', '2028-02']);
+});
+
+test('eliminare una periodica esistente la toglie solo dall\'anno mostrato', () => {
+  const s = triennale();
+  let n = M.eliminaVoceNellAnno(s, 'a', 2027);
+  assert.deepEqual(n.voci[0].anni, [2026, 2028]);
+  assert.deepEqual(n.voci[0].mesi, ['2026-02', '2028-02']);
+  n = M.eliminaVoceNellAnno(n, 'a', 2026);
+  n = M.eliminaVoceNellAnno(n, 'a', 2028);
+  assert.equal(n.voci.length, 0);
+});
+
+test('periodica diventata straordinaria in un anno resta periodica negli altri', () => {
+  const s = triennale();
+  const v = s.voci[0];
+  const n = M.modificaVoceNellAnno(s, v, M.cambiaTipo(v, 'EXTRA', 2026), 2026);
+  assert.deepEqual(n.voci.map((x) => [x.tipo, x.mesi, x.anno ?? null, x.anni ?? null]),
+    [['PERIODICO', ['2027-02', '2028-02'], null, [2027, 2028]], ['EXTRA', ['2026-02'], 2026, null]]);
+});
+
+test('allungare il periodo estende le periodiche limitate solo se comprendono l\'ultimo anno', () => {
+  const s = { ...triennale(), voci: [
+    { id: 'a', nome: 'A', importo: -1, tipo: 'PERIODICO', mesi: ['2026-02', '2028-02'], anni: [2026, 2028] },
+    { id: 'b', nome: 'B', importo: -1, tipo: 'PERIODICO', mesi: ['2027-03'], anni: [2027] },
+  ] };
+  const n = M.cambiaFineAnno(s, 2029);
+  assert.deepEqual(n.voci[0].anni, [2026, 2028, 2029]);
+  assert.deepEqual(n.voci[0].mesi, ['2026-02', '2028-02', '2029-02']);
+  assert.deepEqual(n.voci[1].mesi, ['2027-03']);
+});
+
+// ---------- Carte di credito ----------
+
+test('più carte di credito: plafond totale, backup e compatibilità', () => {
+  const s = M.impostaCarte(stato(), [{ id: 'k1', nome: 'Visa', plafond: 1500 }, { id: 'k2', nome: 'Amex', plafond: 500 }]);
+  assert.equal(s.impostazioni.plafondCarte, 2000);
+  assert.equal(M.riepilogo(s, { y: 2026, m: 1 }).speseCarte, 2000 - 700);
+  const letto = M.normalizza(JSON.parse(JSON.stringify(M.perBackup(s))));
+  assert.deepEqual(letto.impostazioni.carte.map((k) => k.nome), ['Visa', 'Amex']);
+  // backup dell'app Android: solo il plafond totale → una carta
+  const android = M.normalizza(JSON.parse(JSON.stringify(stato())));
+  assert.deepEqual(android.impostazioni.carte, [{ id: 'k1', nome: 'Carta di credito', plafond: 1000 }]);
+  // totale cambiato fuori dalla web app: vale il totale
+  const cambiato = JSON.parse(JSON.stringify(s));
+  cambiato.impostazioni.plafondCarte = 1800;
+  assert.deepEqual(M.normalizza(cambiato).impostazioni.carte.map((k) => k.plafond), [1800]);
+  assert.equal(M.nuovaCarta(s.impostazioni.carte).id, 'k3');
+});
+
+test('la compilazione guidata conserva le carte se il totale non cambia', () => {
+  const s = M.impostaCarte(stato(), [{ id: 'k1', nome: 'Visa', plafond: 1500 }, { id: 'k2', nome: 'Amex', plafond: 500 }]);
+  const r = M.aCompilazione(s, { y: 2026, m: 1 });
+  assert.equal(r.plafond, 2000);
+  assert.equal(M.daCompilazione(r, { y: 2026, m: 1 }).impostazioni.carte.length, 2);
+  const una = M.daCompilazione({ ...r, plafond: 900 }, { y: 2026, m: 1 }).impostazioni;
+  assert.deepEqual([una.carte.length, una.plafondCarte], [1, 900]);
+});
+
+test('al cambio del mese il plafond di ogni carta va nei Debiti', () => {
+  const s = { ...M.impostaCarte(stato(), [{ id: 'k1', nome: 'Visa', plafond: 1500 }, { id: 'k2', nome: 'Amex', plafond: 0 }]), ultimoMeseAperto: '2026-01' };
+  const { stato: dopo, chiusura } = M.aperturaApp(s, { y: 2026, m: 3 });
+  assert.equal(chiusura.carteAggiunte, 1);
+  const ultimo = dopo.saldoCorrente.debiti.at(-1);
+  assert.deepEqual([ultimo.importo, ultimo.nota], [1500, 'Plafond Visa']);
+  // la Disponibilità del mese chiuso non cambia
+  vicino(chiusura.importo, M.riepilogo(s, { y: 2026, m: 1 }).disponibilita);
+  // stesso mese: niente di nuovo
+  assert.equal(M.aperturaApp(dopo, { y: 2026, m: 3 }).stato, dopo);
+});

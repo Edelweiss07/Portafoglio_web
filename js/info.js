@@ -30,10 +30,11 @@ export const INFO = {
 
 1. Aggiorna i "Dati correnti" guardando conto e carte.
 2. Leggi la Disponibilità nella scheda "Target del mese": se è positiva sei avanti rispetto al piano, se è negativa sei indietro.
+All'apertura si vede solo il Target del mese: tocca il titolo delle altre schede per aprirle o chiuderle.
 3. Se hai salvadanai con un obiettivo, ne vedi l'avanzamento.
 4. In Crediti e Debiti segni i soldi che devi ricevere o pagare: entrano nel Saldo netto.
 
-A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra e le voci periodiche e straordinarie del mese nuovo vengono aggiunte a Crediti (entrate) e Debiti (uscite), una per voce. I crediti e debiti che c'erano già restano come sono.
+A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra e le voci periodiche e straordinarie del mese nuovo vengono aggiunte a Crediti (entrate) e Debiti (uscite), una per voce; ai Debiti si aggiunge anche il plafond di ogni carta di credito. I crediti e debiti che c'erano già restano come sono.
 
 ${GRASSETTO}`],
 
@@ -52,7 +53,7 @@ ${GRASSETTO}`],
 • Saldo corrente: il saldo del conto oggi.
 • Residuo carte: quanto puoi ancora spendere sulle carte di credito questo mese.
 
-Il plafond delle carte si imposta in Impostazioni. I soldi che devi ricevere o pagare si inseriscono nelle sezioni Crediti e Debiti.`],
+Le carte di credito e il loro plafond si impostano in Impostazioni (sezione Carte di credito); qui il plafond è la somma di tutte le carte. I soldi che devi ricevere o pagare si inseriscono nelle sezioni Crediti e Debiti.`],
 
   crediti: ['Crediti', `Soldi che devi ricevere e che non sono ancora sul conto: un rimborso, uno stipendio già certo, un prestito fatto a qualcuno.
 • Tocca "+ Aggiungi credito" per una nuova voce: scrivi l'importo e, a lato, un breve commento per ricordarti di cosa si tratta.
@@ -66,7 +67,7 @@ ${GRASSETTO}`],
 • Tocca "+ Aggiungi debito" per una nuova voce: scrivi l'importo (positivo) e, a lato, un breve commento.
 • Il cestino elimina la voce. Quando il debito esce dal conto, eliminalo e aggiorna il Saldo corrente.
 • Debiti totali = somma di tutte le voci. Si toglie dal Saldo netto.
-• A inizio mese le voci periodiche e straordinarie negative del mese vengono aggiunte qui in automatico, con il nome della voce come commento.
+• A inizio mese le voci periodiche e straordinarie negative del mese vengono aggiunte qui in automatico, con il nome della voce come commento, e così il plafond di ogni carta di credito (commento "Plafond" e nome della carta).
 Le spese con le carte di credito non vanno qui: si contano con il Residuo carte.
 
 ${GRASSETTO}`],
@@ -122,7 +123,7 @@ ${GRASSETTO}`],
 
   voci: ['Voci', `Le spese ed entrate che non arrivano ogni mese.
 
-• Periodiche: si ripetono negli anni (assicurazione, bollo, tredicesima). Un mese attivato toccando i quadratini vale per l'anno mostrato e per tutti gli anni successivi; per cambiare solo un anno lontano, vai a quell'anno. "Tutti i mesi" li attiva in un colpo. Le spese che escono ogni mese (bollette, spesa, affitto) non vanno qui ma nelle Spese fisse, dai Parametri del mese.
+• Periodiche: si ripetono negli anni (assicurazione, bollo, tredicesima). In una voce nuova i mesi scelti valgono per l'anno mostrato e per tutti gli anni successivi. In una voce già esistente ogni modifica (mesi, nome, importo, tipo) e l'eliminazione valgono solo per l'anno mostrato: negli altri anni la voce resta com'era. "Tutti i mesi" li attiva in un colpo. Le spese che escono ogni mese (bollette, spesa, affitto) non vanno qui ma nelle Spese fisse, dai Parametri del mese.
 • Straordinarie: una tantum (un acquisto, un rimborso). Appartengono a un solo anno e non si ripetono.
 
 L'importo si scrive sempre positivo: scegli Uscita (predefinita) o Entrata.
@@ -185,7 +186,7 @@ ${FRASI_SMART}`],
 A parità di valore vale il primo mese. Se hai attivato l'estinzione di un finanziamento, si usa il saldo con le estinzioni.
 Tocca il minimo o il massimo per aprire quel mese. Le frasi si impostano nella scheda Obiettivi.`],
 
-  impostazioni: ['Impostazioni', `Impostazioni generali dell'app: voci periodiche e straordinarie (pulsante "Gestisci le voci"), periodo della proiezione, valori di partenza e plafond delle carte (in un'unica sezione), finanziamenti, backup, esportazione in Excel, link per condividere l'app e reset.
+  impostazioni: ['Impostazioni', `Impostazioni generali dell'app: voci periodiche e straordinarie (pulsante "Gestisci le voci"), periodo della proiezione, valori di partenza (in un'unica sezione), carte di credito, finanziamenti, backup, esportazione in Excel, link per condividere l'app e reset.
 In fondo trovi il numero di versione.`],
 
   finanziamenti: ['Finanziamenti', `Prestiti e acquisti a rate, ognuno con:
@@ -199,7 +200,7 @@ La rata non viene tolta dal Saldo contabile: deve essere già compresa nelle Spe
 
 Nel grafico "Andamento" della Proiezione vedi da quale mese puoi estinguere ogni finanziamento senza andare in negativo, dal residuo più basso al più alto; con il pulsante "Estingui" la proiezione viene ricalcolata con l'estinzione in quel mese.`],
 
-  datiGenerali: ['Periodo, valori di partenza e parametri', `Periodo della proiezione
+  datiGenerali: ['Periodo e valori di partenza', `Periodo della proiezione
 • Mese e anno di inizio: il primo mese calcolato.
 • Ultimo anno: la proiezione arriva a dicembre di quell'anno.
 Allungare il periodo non cancella nulla; accorciarlo nasconde i mesi esclusi senza cancellarne i dati.
@@ -207,9 +208,13 @@ Allungare il periodo non cancella nulla; accorciarlo nasconde i mesi esclusi sen
 Valori di partenza (alla fine del mese prima dell'inizio della proiezione)
 • Saldo contabile iniziale: il saldo da cui parte il calcolo.
 Esempio: se la proiezione inizia a gennaio, inserisci il saldo al 31 dicembre. Il debito residuo di prestiti e finanziamenti si inserisce nella sezione Finanziamenti, uno per uno.
+Le carte di credito hanno una sezione a parte.`],
 
-Parametri
-• Disponibilità carte (plafond): il limite mensile delle carte di credito. Serve a calcolare le Spese carte attuali = Plafond − Residuo carte.`],
+  carte: ['Carte di credito', `Una riga per ogni carta di credito: nome e plafond (il limite mensile).
+• "+ Aggiungi carta" aggiunge una carta; il cestino la elimina.
+• Plafond totale = somma dei plafond di tutte le carte. Serve a calcolare le Spese carte attuali = Plafond totale − Residuo carte.
+• A inizio mese, alla prima apertura dell'app, il plafond di ogni carta viene aggiunto ai Debiti della Home, con il nome della carta come commento.
+Le carte di debito e le prepagate non vanno qui: quelle spese escono subito dal conto.`],
   frasiHome: ['Frasi della Home', `Ogni frase ha una soglia in euro.
 • Soglia negativa: è superata quando la Disponibilità è minore della soglia.
 • Soglia positiva o zero: è superata quando la Disponibilità la raggiunge o è maggiore.

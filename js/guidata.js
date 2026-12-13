@@ -181,6 +181,7 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
         ${consiglio('Qui basta il totale: nella Home potrai dividerli in più voci, ognuna con un breve commento.')}
         <h4>Carte di credito</h4>
         <div class="due-colonne">${campo('Plafond mensile (€)', w.plafond, 'data-w="plafond"')}${campo('Ancora spendibile (€)', w.corrente.residuoCarte, 'data-w="corrente.residuoCarte"')}</div>
+        ${w.carte?.length > 1 ? `<p class="nota">È il totale delle tue ${w.carte.length} carte: se non lo cambi restano come sono; se lo cambi diventano una carta sola. Puoi gestirle una per una in Impostazioni → Carte di credito.</p>` : ''}
         ${esempio('Plafond 1.500 €, l\'app della carta dice "disponibile 1.080 €" → hai già speso 420 € che usciranno dal conto il mese prossimo.')}
         ${consiglio('Se non usi carte di credito lascia vuoti i due campi. Le carte di debito e le prepagate non contano: quelle spese escono subito dal conto.')}`,
     },
