@@ -23,7 +23,7 @@ Senza un backup recente puoi perderli se:
 • il telefono ha poco spazio libero e il browser libera memoria;
 • il telefono si rompe, viene perso o lo cambi.
 
-Il backup è un file che salvi dove vuoi (File, iCloud Drive, Google Drive, e-mail). Puoi reimportarlo qui o nell'app Android.`;
+Il backup esportato è un file che salvi dove vuoi (File, iCloud Drive, Google Drive, e-mail). Puoi reimportarlo qui o nell'app Android.`;
 
 export const INFO = {
   home: ['Home', `La Home mostra come stai andando nel mese corrente rispetto alla proiezione.
@@ -93,16 +93,17 @@ Ogni mese mostra in evidenza il Saldo contabile previsto; tocca il mese per apri
 
 Nei dettagli di ogni mese il pulsante "Parametri del mese" apre i campi da compilare:
 • Entrate nette e Spese fisse: valgono anche per i mesi seguenti; l'app ti chiede fin dove applicare la modifica.
-• Rata di ogni finanziamento: vale anche per i mesi seguenti.
+  Nelle Spese fisse non includere le rate di mutui e finanziamenti: hanno il loro campo e l'app le toglie da sola.
+• Rata di ogni finanziamento: vale anche per i mesi seguenti, finché c'è un residuo da pagare.
 
 Formule:
-• Utile = Entrate nette − Spese fisse.
+• Utile = Entrate nette − Spese fisse − Rate dei finanziamenti.
 • Periodico = somma delle voci periodiche attive nel mese.
 Le entrate e uscite una tantum si inseriscono come voci straordinarie nella scheda Voci.
 Nella scheda di un mese tocca "Extra (voci straordinarie)" o "Periodico" per vedere le singole voci che compongono il totale.
 
 • Extra (Disponibilità riportata): a inizio mese la Disponibilità del mese finito viene sommata qui in automatico.
-• Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico (− residuo pagato e + rate risparmiate, se hai attivato l'estinzione di un finanziamento).
+• Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico (− residuo pagato, nel mese in cui hai attivato l'estinzione di un finanziamento).
 • Residuo di ogni finanziamento = Residuo del mese prima − sua Rata; Residuo finanziamenti = somma dei residui.
 • Totale salvadanai = somma dei saldi dei salvadanai.
 • Saldo al netto dei salvadanai = Saldo contabile − Totale salvadanai.
@@ -111,8 +112,8 @@ Nella scheda di un mese tocca "Extra (voci straordinarie)" o "Periodico" per ved
 
 Minimo e massimo: nel grafico "Andamento" il punto arancione "Min" segna il mese con il Saldo contabile più basso di tutta la proiezione, quello blu "Max" il più alto. Gli stessi mesi hanno un'etichetta colorata nell'elenco e compaiono nella scheda "Minimo e massimo della proiezione", con le frasi impostate nella scheda Obiettivi; toccali per andare al mese.
 
-Grafici: "Andamento" mostra il Saldo contabile su tutto il periodo. I punti verdi numerati indicano da quando puoi estinguere ogni finanziamento senza che il saldo vada mai in negativo: si parte da quello con il residuo più basso, poi il successivo tenendo conto dei soldi già usati. Pagato il residuo, le rate dei mesi dopo restano sul conto (sono comprese nelle Spese fisse).
-Il pulsante "Estingui" accanto a ogni finanziamento ricalcola tutta la proiezione (anche il Target della Home) come se pagassi il residuo in quel mese: il Saldo contabile scende del residuo e dal mese dopo risale delle rate risparmiate. La linea tratteggiata mostra il saldo senza estinzioni. Tocca "✓ Estinto" per tornare indietro.
+Grafici: "Andamento" mostra il Saldo contabile su tutto il periodo. I punti verdi numerati indicano da quando puoi estinguere ogni finanziamento senza che il saldo vada mai in negativo: si parte da quello con il residuo più basso, poi il successivo tenendo conto dei soldi già usati. Pagato il residuo, le rate dei mesi dopo restano sul conto.
+Il pulsante "Estingui" accanto a ogni finanziamento ricalcola tutta la proiezione (anche il Target della Home) come se pagassi il residuo in quel mese: il Saldo contabile scende del residuo e dal mese dopo l'utile sale, perché non c'è più la rata. La linea tratteggiata mostra il saldo senza estinzioni. Tocca "✓ Estinto" per tornare indietro.
 "Extra di fine mese" mostra mese per mese le Disponibilità riportate e le voci straordinarie.
 
 ${GRASSETTO}`],
@@ -123,7 +124,7 @@ ${GRASSETTO}`],
 
   voci: ['Voci', `Le spese ed entrate che non arrivano ogni mese.
 
-• Periodiche: si ripetono negli anni (assicurazione, bollo, tredicesima). In una voce nuova i mesi scelti valgono per l'anno mostrato e per tutti gli anni successivi. In una voce già esistente ogni modifica (mesi, nome, importo, tipo) e l'eliminazione valgono solo per l'anno mostrato: negli altri anni la voce resta com'era. "Tutti i mesi" li attiva in un colpo. Le spese che escono ogni mese (bollette, spesa, affitto) non vanno qui ma nelle Spese fisse, dai Parametri del mese.
+• Periodiche: si ripetono negli anni (assicurazione, bollo, tredicesima). In una voce nuova i mesi scelti valgono per l'anno mostrato e per tutti gli anni successivi. In una voce già esistente ogni modifica (mesi, nome, importo, tipo) e l'eliminazione valgono solo per l'anno mostrato: negli altri anni la voce resta com'era. "Tutti i mesi" li attiva in un colpo. Le spese che escono ogni mese (bollette, spesa, affitto) non vanno qui ma nelle Spese fisse, dai Parametri del mese; le rate di mutui e finanziamenti vanno in Impostazioni → Finanziamenti.
 • Straordinarie: una tantum (un acquisto, un rimborso). Appartengono a un solo anno e non si ripetono.
 
 L'importo si scrive sempre positivo: scegli Uscita (predefinita) o Entrata.
@@ -189,12 +190,13 @@ Tocca il minimo o il massimo per aprire quel mese. Le frasi si impostano nella s
   impostazioni: ['Impostazioni', `Impostazioni generali dell'app: voci periodiche e straordinarie (pulsante "Gestisci le voci"), periodo della proiezione, valori di partenza (in un'unica sezione), carte di credito, finanziamenti, backup, esportazione in Excel, link per condividere l'app e reset.
 In fondo trovi il numero di versione.`],
 
-  finanziamenti: ['Finanziamenti', `Prestiti e acquisti a rate, ognuno con:
+  finanziamenti: ['Finanziamenti', `Mutui, prestiti e acquisti a rate, ognuno con:
 • Nome.
 • Residuo iniziale: quanto restava da pagare alla fine del mese prima dell'inizio della proiezione.
 • Rata mensile: quanto paghi ogni mese. Si può cambiare da un mese in poi con "Parametri del mese" in Proiezione.
 
-La rata non viene tolta dal Saldo contabile: deve essere già compresa nelle Spese fisse. Serve a calcolare il residuo:
+La rata viene tolta dall'utile di ogni mese, e quindi dal Saldo contabile, finché c'è un residuo. Non includerla nelle Spese fisse, altrimenti verrebbe contata due volte.
+• Utile = Entrate nette − Spese fisse − Rate.
 • Residuo = Residuo del mese prima − Rata (mai sotto zero).
 • Residuo finanziamenti = somma dei residui; entra nel Saldo al netto dei finanziamenti e nel Saldo netto totale.
 
@@ -227,7 +229,13 @@ ${SMART}`],
 
   backup: ['Backup ed esportazione', `${RISCHI_BACKUP}
 
-• Esporta backup: salva tutti i dati in un file .json.
+Backup automatico: a ogni apertura l'app salva tutti i dati, sovrascrivendo sempre la stessa copia.
+• Su computer (Chrome ed Edge) tocca "Scegli il file" una volta sola: da lì in poi l'app aggiorna quel file. Se il browser chiede il permesso di modificarlo, scegli di consentirlo a ogni visita.
+• Dove il browser non permette di scrivere un file da solo (iPhone, Firefox), o finché non scegli il file, la copia resta dentro l'app: serve se sbagli qualcosa o cancelli i dati dall'app, ma si perde insieme all'app. Per questo conviene esportare ogni tanto un backup a mano.
+• "Ripristina" riporta i dati all'ultimo backup automatico, cioè all'ultima apertura.
+• Se l'app è vuota il backup automatico non parte, così non cancella quello buono.
+
+• Esporta backup: salva tutti i dati in un file .json, scegliendo nome e posizione.
 • Importa backup: sostituisce i dati attuali con quelli del file (anche un backup fatto con l'app Android).
 • Esporta in Excel: crea un foglio di calcolo (.xlsx) con Home, Proiezione mese per mese, Voci, Salvadanai e Impostazioni. Si apre con Excel, Numbers o Google Fogli. È solo una copia da consultare: non si può reimportare.
 • Compilazione guidata: ti fa le domande passo passo per creare di nuovo il Portafoglio. Se ci sono già dati, le risposte sono precompilate con quelli: cambi solo quello che serve. Alla fine sostituisce i dati attuali; se esci prima, non cambia nulla.
@@ -238,5 +246,5 @@ ${SMART}`],
 • Copia link: copia l'indirizzo, da incollare dove vuoi.
 Chi apre il link trova l'app vuota, con la compilazione guidata: i tuoi dati non vengono condivisi, restano solo su questo dispositivo.`],
 
-  reset: ['Reset', 'Cancella tutti i dati: voci, salvadanai, valori mensili e dati correnti. Subito dopo parte la compilazione guidata per ricominciare. L\'operazione non si può annullare: esporta prima un backup se vuoi conservarli.'],
+  reset: ['Reset', 'Cancella tutti i dati: voci, salvadanai, valori mensili e dati correnti. Subito dopo parte la compilazione guidata per ricominciare. Resta solo l\'ultimo backup automatico, con i dati di quando hai aperto l\'app: si ripristina da Backup ed esportazione finché non inserisci nuovi dati. Se vuoi conservare quelli attuali esporta prima un backup.'],
 };

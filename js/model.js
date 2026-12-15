@@ -68,6 +68,8 @@ export function vuoto(oggi) {
     finanziamenti: [],
     salvadanai: [],
     mesi: {},
+    // le Spese fisse non comprendono le rate dei finanziamenti (vedi separaRate)
+    rateInUtile: true,
     ultimoMeseAperto: chiave(oggi.y, oggi.m),
   };
 }
@@ -272,15 +274,14 @@ function conMese(s, k, m) {
 
 /**
  * Calcola mese per mese. Regole:
- *  Utile = Entrate nette − Spese fisse
+ *  Utile = Entrate nette − Spese fisse − Rate dei finanziamenti pagate nel mese
  *  Saldo contabile = precedente + Utile + Extra (manuale + voci straordinarie) + Periodico
  *  Residuo di ogni finanziamento = precedente − sua Rata (mai sotto zero)
  *  Residuo finanziamenti = somma dei residui; Rata finanziamenti = somma delle rate pagate
  *  Saldo netto totale = Saldo contabile − salvadanai − residuo finanziamenti
- * Le rate non toccano il Saldo contabile: sono già comprese nelle Spese fisse.
+ * Le Spese fisse non comprendono le rate: si contano a parte, finché c'è un residuo da pagare.
  * Finanziamento con estinzione ('AAAA-MM'): in quel mese, dopo la rata, si paga tutto il residuo
- * (tolto dal Saldo contabile); nei mesi dopo le rate che si sarebbero pagate restano sul conto
- * (sommate al Saldo contabile come "rate risparmiate").
+ * (tolto dal Saldo contabile); nei mesi dopo non ci sono più rate e l'utile sale.
  */
 export function proiezione(s) {
   const imp = s.impostazioni;
@@ -292,7 +293,7 @@ export function proiezione(s) {
   const salv = {};
   const rate = Object.fromEntries(fin.map((f) => [f.id, f.rata || 0]));
   const residui = Object.fromEntries(fin.map((f) => [f.id, Math.max(0, f.residuo || 0)]));
-  // residuo che ci sarebbe senza estinzione: serve a sapere quali rate si risparmiano
+  // residuo che ci sarebbe senza estinzione: serve a sapere fino a quando durano le rate (inCorso)
   const ombra = { ...residui };
   const estinto = {};
   const applica = (m) => {
@@ -319,19 +320,17 @@ export function proiezione(s) {
       else if (voce.anno == null || voce.anno === ym.y) extraVoci += voce.importo;
     }
     const extraManuale = m.extra || 0;
-    const utile = v.entrate - v.spese;
     const finanziamenti = {};
     let rata = 0;
     let residuo = 0;
     let estinzione = 0;
-    let rateRisparmiate = 0;
     for (const f of fin) {
       const rataOmbra = Math.min(Math.max(0, rate[f.id]), ombra[f.id]);
       ombra[f.id] -= rataOmbra;
+      const residuoPrima = residui[f.id];
       let pagata = 0;
       let saldato = 0;
-      if (estinto[f.id]) rateRisparmiate += rataOmbra;
-      else {
+      if (!estinto[f.id]) {
         pagata = rataOmbra;
         residui[f.id] -= pagata;
         if (f.estinzione === k && residui[f.id] > 0) {
@@ -341,11 +340,12 @@ export function proiezione(s) {
         }
         if (f.estinzione && f.estinzione <= k) estinto[f.id] = true;
       }
-      finanziamenti[f.id] = { rataImpostata: rate[f.id], rata: pagata, residuo: residui[f.id], estinzione: saldato };
+      finanziamenti[f.id] = { rataImpostata: rate[f.id], rata: pagata, residuo: residui[f.id], estinzione: saldato, residuoPrima, inCorso: rataOmbra > 0 };
       rata += pagata;
       residuo += residui[f.id];
     }
-    saldo += utile + extraManuale + extraVoci + periodico - estinzione + rateRisparmiate;
+    const utile = v.entrate - v.spese - rata;
+    saldo += utile + extraManuale + extraVoci + periodico - estinzione;
     const salvadanai = {};
     const nettiSalv = {};
     let progressivo = saldo;
@@ -362,7 +362,7 @@ export function proiezione(s) {
       entrate: v.entrate, spese: v.spese, utile,
       extraManuale, extraVoci, extra: extraManuale + extraVoci, periodico,
       saldoContabile: saldo,
-      rata, residuoFinanziamenti: residuo, finanziamenti, estinzione, rateRisparmiate,
+      rata, residuoFinanziamenti: residuo, finanziamenti, estinzione,
       saldoNettoFinanziamenti: saldo - residuo,
       salvadanai, saldoNettoSalvadanai: nettiSalv, totaleSalvadanai: totSalv,
       saldoAlNettoSalvadanai: saldo - totSalv,
@@ -376,7 +376,7 @@ export function proiezione(s) {
  * Mesi in cui conviene estinguere i finanziamenti senza mandare in negativo il Saldo contabile.
  * I finanziamenti si estinguono uno alla volta, dal residuo più basso al più alto.
  * Estinguere a fine mese t costa il residuo di quel mese; dal mese dopo la rata non si paga più
- * (è compresa nelle Spese fisse), quindi per ogni mese u ≥ t il saldo diventa
+ * (l'utile sale della rata), quindi per ogni mese u ≥ t il saldo diventa
  * Saldo contabile(u) − residuo(u). Si sceglie il primo mese t (dal mese corrente in poi) in cui il
  * saldo, tolti tutti i finanziamenti già estinti, resta ≥ 0 fino alla fine della proiezione.
  * Restituisce [{ id, nome, indice, chiave, ym, importo }] (indice = posizione in righe, null se non
@@ -953,6 +953,71 @@ export function eliminaSalvadanaio(s, id) {
   return n;
 }
 
+// ---------- Rate separate dalle Spese fisse ----------
+
+const centesimi = (x) => Math.round(x * 100) / 100;
+
+/**
+ * Dati delle versioni fino alla 1.5 (e dell'app Android): le Spese fisse comprendevano le rate.
+ * Le toglie, così le rate (ora contate a parte nell'utile) non pesano due volte: finché i finanziamenti
+ * sono in corso il Saldo contabile resta uguale. Le Spese di prima restano in rateDaConfermare
+ * finché l'utente non conferma (confermaRate) o dice che le rate non erano comprese (ripristinaSpese).
+ * Se le Spese sono più basse delle rate non potevano comprenderle: non cambia nulla.
+ */
+export function separaRate(s) {
+  const fin = s.finanziamenti || [];
+  const righe = proiezione(s);
+  const inCorso = (r, f) => (r.finanziamenti[f.id].inCorso ? r.finanziamenti[f.id].rataImpostata : 0);
+  const totale = (r) => fin.reduce((a, f) => a + inCorso(r, f), 0);
+  if (!righe.some((r) => totale(r) > 0) || righe.some((r) => r.spese < totale(r))) return s;
+  const n = clona(s);
+  const prima = {};
+  const scrivi = (k, spese) => {
+    const m = n.mesi[k] || { extra: 0 };
+    prima[k] = m.spese ?? null;
+    m.spese = Math.max(0, centesimi(spese));
+    n.mesi[k] = m;
+  };
+  const tolta = {};
+  const somma = () => Object.values(tolta).reduce((a, x) => a + x, 0);
+  righe.forEach((r, i) => {
+    const m = s.mesi[r.chiave];
+    let cambia = i === 0 || m?.spese != null;
+    for (const f of fin) {
+      if (cambia) tolta[f.id] = inCorso(r, f);
+      else if (m?.rate?.[f.id] != null && r.finanziamenti[f.id].inCorso) tolta[f.id] = inCorso(r, f);
+    }
+    if (m?.rate) cambia = true;
+    if (cambia) scrivi(r.chiave, r.spese - somma());
+  });
+  // valori inseriti fuori dal periodo della proiezione
+  const iniziali = fin.reduce((a, f) => a + inCorso(righe[0], f), 0);
+  for (const [k, m] of Object.entries(s.mesi)) {
+    if (m.spese == null) continue;
+    if (k < righe[0].chiave) scrivi(k, m.spese - iniziali);
+    else if (k > righe[righe.length - 1].chiave) scrivi(k, m.spese - somma());
+  }
+  n.rateDaConfermare = prima;
+  return n;
+}
+
+/** Le rate erano comprese nelle Spese fisse: restano tolte. */
+export function confermaRate(s) {
+  const { rateDaConfermare: _x, ...n } = s;
+  return n;
+}
+
+/** Le rate non erano comprese: le Spese fisse tornano quelle inserite. */
+export function ripristinaSpese(s) {
+  const n = clona(confermaRate(s));
+  for (const [k, spese] of Object.entries(s.rateDaConfermare || {})) {
+    const m = n.mesi[k] || { extra: 0 };
+    if (spese == null) delete m.spese; else m.spese = spese;
+    conMese(n, k, m);
+  }
+  return n;
+}
+
 // ---------- Lettura di un backup (anche delle versioni precedenti dell'app Android) ----------
 
 const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
@@ -1009,7 +1074,9 @@ export function normalizza(o) {
     const utileVecchio = versione < 3 ? m.utile : undefined;
     const nm = { extra: num(m.extra) };
     if (m.entrate != null) nm.entrate = m.entrate; else if (utileVecchio != null) nm.entrate = utileVecchio;
-    if (m.spese != null) nm.spese = m.spese; else if (utileVecchio != null) nm.spese = 0;
+    // file di backup: in "spese" ci sono anche le rate (per l'app Android), il valore vero è speseSenzaRate
+    const spese = o.rateInUtile === true && o.speseComprendonoRate === true ? m.speseSenzaRate : m.spese;
+    if (spese != null) nm.spese = spese; else if (utileVecchio != null) nm.spese = 0;
     if (!conElenco && m.rata != null) rateVecchie.push([k, num(m.rata)]);
     if (conElenco && m.rate && typeof m.rate === 'object') {
       const r = Object.fromEntries(Object.entries(m.rate).filter(([, x]) => typeof x === 'number' && isFinite(x)));
@@ -1055,8 +1122,11 @@ export function normalizza(o) {
         : (num(c.nonAddebitato) ? [{ id: 'd1', importo: num(c.nonAddebitato), nota: 'Non addebitato' }] : []),
     },
     voci, finanziamenti, salvadanai, mesi,
+    rateInUtile: true,
   };
   if (o.ultimoMeseAperto) s.ultimoMeseAperto = String(o.ultimoMeseAperto);
+  if (o.rateInUtile !== true) return separaRate(s);
+  if (o.rateDaConfermare && typeof o.rateDaConfermare === 'object') s.rateDaConfermare = clona(o.rateDaConfermare);
   return s;
 }
 
@@ -1064,18 +1134,31 @@ export function normalizza(o) {
  * Stato da scrivere nel file di backup. Oltre all'elenco dei finanziamenti contiene anche i campi
  * dell'app Android (residuo iniziale totale e rata totale mese per mese), così l'app Android calcola
  * lo stesso residuo; allo stesso modo contiene i totali di Crediti e Debiti come Non accreditato /
- * Non addebitato. Rileggendo il file qui valgono gli elenchi e quei campi vengono ignorati.
+ * Non addebitato. Nell'app Android le Spese fisse comprendono le rate: con dei finanziamenti "spese" è
+ * la somma delle due cose e il valore della web app va in speseSenzaRate. Rileggendo il file qui valgono gli elenchi e quei campi vengono ignorati.
  */
 export function perBackup(s) {
   const n = clona(s);
   const righe = proiezione(s);
   n.impostazioni.residuoIniziale = (s.finanziamenti || []).reduce((a, f) => a + Math.max(0, f.residuo || 0), 0);
+  n.rateInUtile = true;
+  const conRate = (s.finanziamenti || []).length > 0;
+  if (conRate) {
+    n.speseComprendonoRate = true;
+    for (const m of Object.values(n.mesi)) if (m.spese != null) m.speseSenzaRate = m.spese;
+  }
   let prima = null;
+  let spesePrima = null;
   for (const r of righe) {
     const tot = r.rata + r.estinzione;
     if (tot !== prima) {
       n.mesi[r.chiave] = { extra: 0, ...n.mesi[r.chiave], rata: tot };
       prima = tot;
+    }
+    const spese = centesimi(r.spese + tot);
+    if (conRate && (spese !== spesePrima || n.mesi[r.chiave]?.spese != null)) {
+      n.mesi[r.chiave] = { extra: 0, ...n.mesi[r.chiave], spese };
+      spesePrima = spese;
     }
   }
   // l'app Android non ha gli elenchi di Crediti e Debiti: legge i totali come Non accreditato / Non addebitato

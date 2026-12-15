@@ -10,7 +10,8 @@ Voci periodiche e straordinarie, Salvadanai con obiettivi, frasi motivazionali, 
   passo per riempire Home, Voci e Salvadanai, con esempi e suggerimenti. Si può rifare da
   Impostazioni → Compilazione guidata: se ci sono già dati, le risposte sono **precompilate** con quelli
   (voci, salvadanai, frasi e valori inseriti mese per mese restano). Non ci sono più dati di esempio.
-- **Richiesta di backup a ogni avvio**, con la spiegazione dei rischi di perdere i dati.
+- **Backup automatico a ogni apertura**, sempre sulla stessa copia (vedi [Backup](#backup)); quello manuale resta
+  con nome e posizione a scelta.
 - **Esportazione in Excel** (.xlsx) con 5 fogli: Home, Proiezione, Voci, Salvadanai, Impostazioni.
 - **Minimo e massimo della proiezione**: nella scheda Proiezione il mese con il Saldo contabile più basso
   e quello con il più alto di tutto il periodo sono segnati sul grafico (Min / Max), hanno un'etichetta
@@ -32,6 +33,9 @@ vanno nel backup come elenchi e, per l'app Android, anche come totali "Non accre
 importando un backup che ha solo quei totali diventano una voce di Crediti / Debiti. Buoni pasto e welfare
 non esistono più nella web app e vengono ignorati. I finanziamenti multipli sono
 salvati come elenco; nel file ci sono anche residuo e rata totali, così l'app Android calcola lo stesso residuo.
+Nell'app Android le Spese fisse comprendono le rate: nel file `spese` è la somma delle due cose (così il saldo torna
+anche lì) e il valore della web app è in `speseSenzaRate`. Importando un backup Android o di una versione fino alla
+1.5 le rate vengono tolte dalle Spese fisse e l'app chiede conferma.
 
 ## Pubblicarla con GitHub Pages (account gratuito)
 
@@ -65,17 +69,25 @@ da sola. I dati salvati sul telefono non vengono toccati.
 ## Backup
 
 I dati sono nella memoria del browser: si perdono se cancelli i dati di Safari/Chrome, se rimuovi l'icona
-dalla schermata Home (su iPhone) o se cambi telefono. Per questo l'app chiede a ogni avvio se vuoi esportare
-un backup. Salva il file in un posto sicuro (File, iCloud Drive, Google Drive, e-mail).
+dalla schermata Home (su iPhone) o se cambi telefono. A ogni apertura l'app fa un backup automatico, sovrascrivendo sempre lo stesso:
+
+- **Chrome ed Edge su computer**: in Impostazioni → Backup scegli una volta il file; poi viene aggiornato da solo.
+  Il browser può chiedere il permesso: va consentito "a ogni visita".
+- **Altrove** (iPhone, Firefox) il browser non permette a un sito di scrivere un file da solo: la copia resta dentro
+  l'app (IndexedDB), si ripristina da Impostazioni, ma si perde insieme ai dati del browser. Esporta ogni tanto a mano.
+
+Il backup manuale (Esporta backup) chiede sempre nome e posizione. Salvalo in un posto sicuro (File, iCloud Drive,
+Google Drive, e-mail). Se l'app è vuota il backup automatico non parte, per non cancellare quello buono.
 
 ## Regole di calcolo
 
-- Utile = Entrate nette − Spese fisse
+- Utile = Entrate nette − Spese fisse − Rate dei finanziamenti pagate nel mese
+  (nelle Spese fisse non vanno incluse le rate di mutui e finanziamenti)
 - Periodico = somma delle voci periodiche attive nel mese
-- Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico − Estinzioni + Rate risparmiate
-  (solo per i finanziamenti con "Estingui" attivo: residuo pagato nel mese scelto, rate non più pagate dopo)
+- Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico − Estinzioni
+  (solo per i finanziamenti con "Estingui" attivo: residuo pagato nel mese scelto, poi niente più rate)
 - Residuo di ogni finanziamento = Residuo del mese prima − sua Rata; Residuo finanziamenti = somma dei residui
-  (le rate sono già comprese nelle Spese fisse e non toccano il Saldo contabile)
+  (finito il residuo la rata non si paga più e l'utile sale)
 - Estinzione: per ogni finanziamento, dal residuo più basso al più alto, il primo mese da cui pagando il
   residuo il Saldo contabile (tolti i finanziamenti già estinti) resta ≥ 0 fino alla fine della proiezione
 - Minimo / massimo = Saldo contabile più basso / più alto di tutta la proiezione (a parità, il primo mese)
@@ -109,6 +121,7 @@ js/app.js             schermate e dialoghi
 js/ui.js, js/grafici.js, js/info.js   componenti, grafici, testi dei pulsanti ⓘ
 js/xlsx.js, js/esporta.js             esportazione in Excel
 js/salvataggio.js     salvataggio dei file esportati (chiede dove salvare)
+js/backupauto.js      backup automatico a ogni apertura
 js/guidata.js         compilazione guidata
 icone/                icone dell'app
 test/model.test.mjs   test del motore (node --test test/model.test.mjs)

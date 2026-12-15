@@ -1,6 +1,6 @@
 // Service worker: rende l'app disponibile anche senza internet.
 // A ogni nuova versione cambia VERSIONE: il browser scarica i file nuovi e l'app si ricarica da sola.
-const VERSIONE = 'portafoglio-web-1.5.3';
+const VERSIONE = 'portafoglio-web-1.6.0';
 const FILE = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const FILE = [
   './js/esporta.js',
   './js/guidata.js',
   './js/salvataggio.js',
+  './js/backupauto.js',
   './icone/icona-192.png',
   './icone/icona-512.png',
   './icone/icona-maskable-512.png',
