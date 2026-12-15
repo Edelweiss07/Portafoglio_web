@@ -16,15 +16,15 @@ export function fogliDati(s, oggi) {
   const perFin = fin.length > 1;
 
   // 1. Proiezione mese per mese (i valori calcolati sono in grassetto, come nell'app)
-  const intest = ['Mese', 'Entrate nette', 'Spese fisse', 'Utile', 'Extra manuale', 'Extra voci straordinarie',
-    'Periodico', 'Saldo contabile', 'Rata finanziamenti', 'Residuo finanziamenti',
+  const intest = ['Mese', 'Entrate nette', 'Spese fisse', 'Rata finanziamenti', 'Utile', 'Extra manuale', 'Extra voci straordinarie',
+    'Periodico', 'Saldo contabile', 'Residuo finanziamenti',
     ...(perFin ? fin.flatMap((f) => [`Rata ${f.nome}`, `Residuo ${f.nome}`]) : []),
     ...salv.map((x) => `Salvadanaio ${x.nome}`), 'Totale salvadanai',
     'Saldo al netto dei salvadanai', 'Saldo al netto dei finanziamenti', 'Saldo netto totale'];
   const proiezione = [intest.map(h), ...righe.map((x) => [
     `${NOMI_MESI[x.ym.m - 1]} ${x.ym.y}`,
-    e(x.entrate), e(x.spese), eb(x.utile), e(x.extraManuale), eb(x.extraVoci), eb(x.periodico),
-    eb(x.saldoContabile), e(x.rata), eb(x.residuoFinanziamenti),
+    e(x.entrate), e(x.spese), e(x.rata), eb(x.utile), e(x.extraManuale), eb(x.extraVoci), eb(x.periodico),
+    eb(x.saldoContabile), eb(x.residuoFinanziamenti),
     ...(perFin ? fin.flatMap((f) => [e(x.finanziamenti[f.id]?.rata ?? 0), eb(x.finanziamenti[f.id]?.residuo ?? 0)]) : []),
     ...salv.map((sv) => e(x.salvadanai[sv.id] ?? 0)), eb(x.totaleSalvadanai),
     eb(x.saldoAlNettoSalvadanai), eb(x.saldoNettoFinanziamenti), eb(x.saldoNettoTotale),

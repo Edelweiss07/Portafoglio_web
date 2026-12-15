@@ -1,17 +1,18 @@
-// Portafoglio – web app. Stesse funzioni dell'app Android 1.5.1, più backup all'avvio ed export Excel.
+// Portafoglio – web app. Stesse funzioni dell'app Android 1.5.1, più backup automatico ed export Excel.
 import * as M from './model.js';
 import { esportaXlsx } from './esporta.js';
 import { avviaGuidata } from './guidata.js';
 import { salvaFile } from './salvataggio.js';
-import { INFO, RISCHI_BACKUP } from './info.js';
+import { eseguiBackupAuto, fileSupportato, leggiCopia, scegliFile } from './backupauto.js';
+import { INFO } from './info.js';
 import { COLORI, graficoBarre, graficoLinee } from './grafici.js';
 import {
   ICONE, NOMI_MESI, NOMI_MESI_LUNGHI, apriInfo, apriModale, avviso, campo, campoTesto, classeImporto,
   collegaEditorFrasi, conferma, editorFrasi, esc, euro, numero, parseNumero, riga, rigaValore,
-  sezione, testoHtml,
+  sezione,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.5.3';
+export const VERSIONE_APP = '1.6.0';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -339,7 +340,7 @@ function dialogoVociMese(k, tipo) {
 function righeFinanziamenti(r) {
   const fin = finanziamenti();
   if (fin.length <= 1) {
-    return `${piccola('Rata finanziamenti', r.rata)}${piccola('Residuo finanziamenti', r.residuoFinanziamenti, true)}`;
+    return `${piccola('Residuo finanziamenti', r.residuoFinanziamenti, true)}`;
   }
   return `${fin.map((f) => `${piccola(`Rata ${f.nome}`, r.finanziamenti[f.id]?.rata ?? 0)}${piccola(`Residuo ${f.nome}`, r.finanziamenti[f.id]?.residuo ?? 0, true)}`).join('')}
     ${piccola('Residuo finanziamenti (totale)', r.residuoFinanziamenti, true)}`;
@@ -365,13 +366,12 @@ function cardMese(r, est, mm) {
     ${finanziamenti().filter((f) => r.finanziamenti[f.id]?.estinzione).map((f) => `<p class="badge-estinzione">Estinto ${esc(f.nome)}: ${euro(r.finanziamenti[f.id].estinzione)}</p>`).join('')}
     ${qui.filter((e) => !finanziamenti().find((f) => f.id === e.id)?.estinzione).map((e) => `<p class="badge-estinzione">${est.indexOf(e) + 1} · Puoi estinguere ${esc(e.nome)} con ${euro(e.importo)}</p>`).join('')}
     <div class="mese-dettagli"${aperto ? '' : ' hidden'}>
-    ${piccola('Entrate nette', r.entrate)}${piccola('Spese fisse', -r.spese)}
-    ${piccola('Utile (entrate − spese)', r.utile, true)}
+    ${piccola('Entrate nette', r.entrate)}${piccola('Spese fisse', -r.spese)}${finanziamenti().length ? piccola('Rate finanziamenti', -r.rata) : ''}
+    ${piccola(finanziamenti().length ? 'Utile (entrate − spese − rate)' : 'Utile (entrate − spese)', r.utile, true)}
     ${r.extraManuale ? piccola('Extra (Disponibilità riportata)', r.extraManuale) : ''}
     ${r.extraVoci ? rigaVoci('Extra (voci straordinarie)', r.extraVoci, r.chiave, 'EXTRA') : ''}
     ${r.periodico ? rigaVoci('Periodico', r.periodico, r.chiave, 'PERIODICO') : ''}
     ${r.estinzione ? piccola('Estinzione finanziamenti', -r.estinzione, true) : ''}
-    ${r.rateRisparmiate ? piccola('Rate risparmiate (finanziamenti estinti)', r.rateRisparmiate, true) : ''}
 <hr>
     ${salv}${stato.salvadanai.length ? piccola('Totale salvadanai', r.totaleSalvadanai, true) : ''}
     ${righeFinanziamenti(r)}<hr>
@@ -419,7 +419,7 @@ function elencoEstinzioni(est) {
   return `<div class="estinzioni"><p class="etichetta">Estinzione dei finanziamenti (dal residuo più basso)</p>
     ${voci.map((e, i) => `<p class="voce-estinzione"><span class="marcatore fermo${e.indice == null ? ' spento-m' : ''}">${e.indice == null ? '–' : i + 1}</span>
       <span><strong>${esc(e.nome)}</strong>: ${dettaglio(e)}${sposta(e)}</span>${pulsante(e)}</p>`).join('')}
-    <p class="nota">Il primo mese da cui, pagando il residuo, il Saldo contabile non va mai sotto zero fino alla fine della proiezione (contando le rate risparmiate dopo). "Estingui" ricalcola la proiezione con il residuo pagato in quel mese; toccalo di nuovo per tornare indietro.</p></div>`;
+    <p class="nota">Il primo mese da cui, pagando il residuo, il Saldo contabile non va mai sotto zero fino alla fine della proiezione (contando che dopo non paghi più la rata). "Estingui" ricalcola la proiezione con il residuo pagato in quel mese; toccalo di nuovo per tornare indietro.</p></div>`;
 }
 
 function paginaProiezione() {
@@ -489,6 +489,8 @@ function vaiAMese(k) {
   card?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'smooth' });
 }
 
+const UTILE = 'Utile = Entrate nette − Spese fisse − Rate';
+
 /** Finestra "Parametri del mese". */
 function dialogoMese(k) {
   const ym = M.parseChiave(k);
@@ -501,12 +503,12 @@ function dialogoMese(k) {
     info: 'proiezione',
     corpo: `<p class="nota">Entrate, Spese e Rata valgono anche per i mesi seguenti.</p>
       ${campo('Entrate nette', r.entrate, 'data-m="entrate"')}
-      ${campo('Spese fisse', r.spese, 'data-m="spese"')}
-      <div id="utile-live">${rigaValore('Utile = Entrate nette − Spese fisse', r.utile, { grande: true })}</div>
+      ${campo('Spese fisse', r.spese, 'data-m="spese"', 'Senza le rate di mutui e finanziamenti: si contano a parte')}
       ${finanziamenti().length ? `<h4>Rate dei finanziamenti</h4>${finanziamenti().map((f) => campo(`Rata ${f.nome}`,
         r.finanziamenti[f.id]?.rataImpostata ?? 0, `data-rata="${esc(f.id)}"`,
         `Vale anche per i mesi seguenti · residuo a fine mese ${euro(r.finanziamenti[f.id]?.residuo ?? 0)}`)).join('')}`
     : '<p class="nota">Nessun finanziamento: si aggiungono in Impostazioni → Finanziamenti.</p>'}
+      <div id="utile-live">${rigaValore(UTILE, r.utile, { grande: true })}</div>
       <p class="nota">I salvadanai si modificano nella scheda Salvadanai.</p>`,
     azioni: [
       { testo: 'Annulla' },
@@ -517,7 +519,14 @@ function dialogoMese(k) {
   const leggi = (c) => valore(el.querySelector(`[data-m="${c}"]`));
   el.addEventListener('input', () => {
     const e = leggi('entrate'); const s = leggi('spese');
-    if (e != null && s != null) el.querySelector('#utile-live').innerHTML = rigaValore('Utile = Entrate nette − Spese fisse', e - s, { grande: true });
+    // di ogni rata si paga al massimo il residuo
+    const rate = [...el.querySelectorAll('[data-rata]')].map((inp) => {
+      const v = valore(inp);
+      return v == null ? null : Math.min(Math.abs(v), r.finanziamenti[inp.dataset.rata]?.residuoPrima ?? 0);
+    });
+    if (e != null && s != null && !rate.includes(null)) {
+      el.querySelector('#utile-live').innerHTML = rigaValore(UTILE, e - s - rate.reduce((a, x) => a + x, 0), { grande: true });
+    }
   });
   function salvaDialogo() {
     const v = Object.fromEntries(['entrate', 'spese'].map((c) => [c, leggi(c)]));
@@ -717,7 +726,7 @@ function dialogoVoce(voce, annoPagina, nuova) {
       <button type="button" class="btn btn-testo" data-tutti-mesi="on">Tutti i mesi</button>
       <button type="button" class="btn btn-testo" data-tutti-mesi="off">Nessun mese</button>
       ${lavoro.tipo === 'PERIODICO' ? `<button type="button" class="btn btn-testo" data-copia-anno>Copia mesi dal ${anno - 1}</button>` : ''}
-      <p class="nota">Le spese di tutti i mesi (bollette, spesa, affitto…) vanno nelle Spese fisse, dai Parametri del mese in Proiezione.</p>
+      <p class="nota">Le spese di tutti i mesi (bollette, spesa, affitto…) vanno nelle Spese fisse, dai Parametri del mese in Proiezione; le rate di mutui e finanziamenti in Impostazioni → Finanziamenti.</p>
       ${nuova ? '' : '<button type="button" class="btn btn-testo pericolo" data-elimina-voce>Elimina voce</button>'}`;
   };
   disegna();
@@ -871,10 +880,10 @@ function dialogoValoreSalvadanaio(id, k) {
 
 function ultimoBackupTxt() {
   const t = localStorage.getItem(CHIAVE_BACKUP);
-  if (!t) return 'Non hai ancora esportato nessun backup da questo dispositivo.';
+  if (!t) return 'Non hai ancora esportato nessun backup a mano da questo dispositivo.';
   const d = new Date(t);
   const giorni = Math.floor((Date.now() - d.getTime()) / 86400000);
-  return `Ultimo backup esportato: ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}${giorni > 0 ? ` (${giorni} ${giorni === 1 ? 'giorno' : 'giorni'} fa)` : ' (oggi)'}.`;
+  return `Ultimo backup esportato a mano: ${d.toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' })}${giorni > 0 ? ` (${giorni} ${giorni === 1 ? 'giorno' : 'giorni'} fa)` : ' (oggi)'}.`;
 }
 
 function paginaImpostazioni() {
@@ -892,9 +901,12 @@ function paginaImpostazioni() {
     ${sezione('Carte di credito', sezioneCarte(), { info: 'carte', id: 'imp-carte' })}
     ${sezione('Finanziamenti', `${finanziamenti().length ? finanziamenti().map((f) => `<button type="button" class="riga-finanziamento" data-modifica-fin="${esc(f.id)}">
         <span><strong>${esc(f.nome)}</strong><small>Residuo iniziale ${euro(f.residuo)} · rata ${euro(f.rata)} al mese</small></span>${ICONE.matita}</button>`).join('')
-    : '<p class="nota">Nessun finanziamento. Aggiungi prestiti e acquisti a rate per vedere il debito residuo e quando puoi estinguerli.</p>'}
+    : '<p class="nota">Nessun finanziamento. Aggiungi mutui, prestiti e acquisti a rate per vedere il debito residuo e quando puoi estinguerli.</p>'}
       <button type="button" class="btn btn-contorno pieno" data-azione="nuovo-finanziamento">${ICONE.piu}Nuovo finanziamento</button>`, { info: 'finanziamenti' })}
-    ${sezione('Backup ed esportazione', `<p class="nota">${esc(ultimoBackupTxt())}</p>
+    ${sezione('Backup ed esportazione', `<h4>Backup automatico</h4>
+      <div id="backup-auto">${corpoBackupAuto()}</div>
+      <hr><h4>Backup manuale</h4>
+      <p class="nota">${esc(ultimoBackupTxt())}</p>
       <button type="button" class="btn btn-primario pieno" data-azione="esporta-backup">Esporta backup</button>
       <button type="button" class="btn btn-contorno pieno" data-azione="importa-backup">Importa backup</button>
       <button type="button" class="btn btn-contorno pieno" data-azione="esporta-excel">Esporta in Excel (.xlsx)</button>
@@ -1041,13 +1053,14 @@ function dialogoFinanziamento(f, nuovo) {
     corpo: `${campoTesto('Nome', dati.nome, 'data-f="nome"')}
       ${campo('Residuo iniziale (€)', dati.residuo, 'data-f="residuo"', "Quanto restava da pagare alla fine del mese prima dell'inizio della proiezione")}
       ${campo('Rata mensile (€)', dati.rata, 'data-f="rata"', 'Si può cambiare mese per mese da Parametri del mese, in Proiezione')}
-      <p class="nota">La rata non viene tolta dal Saldo contabile: deve essere già compresa nelle Spese fisse. Serve a calcolare il residuo mese per mese.</p>
+      <p class="nota">La rata viene tolta dall'utile di ogni mese finché c'è un residuo: <strong>non includerla nelle Spese fisse</strong>. Senza il residuo la rata non viene contata.</p>
       ${nuovo ? '' : '<button type="button" class="btn btn-testo pericolo" data-elimina-fin>Elimina finanziamento</button>'}`,
     azioni: [
       { testo: 'Annulla' },
       {
         testo: 'Salva', tipo: 'primario', onClick: () => {
           if (!dati.nome.trim()) { avviso('Inserisci un nome.'); return; }
+          if (nuovo && dati.rata && !dati.residuo) { avviso('Inserisci il residuo: senza, la rata non viene contata.'); return; }
           aggiorna(M.salvaFinanziamento(stato, { id: f.id, nome: dati.nome.trim(), residuo: Math.abs(dati.residuo), rata: Math.abs(dati.rata) }));
           chiudi();
         },
@@ -1153,14 +1166,108 @@ function importaBackup() {
       titolo: 'Importare il backup?',
       testo: `I dati attuali verranno sostituiti da quelli di "${f.name}".`,
       ok: 'Importa',
-      onOk: () => {
-        // importare un backup non chiude mesi passati
-        aggiorna({ ...nuovo, ultimoMeseAperto: M.chiave(oggi().y, oggi().m) });
-        avviso('Backup importato');
-      },
+      onOk: () => { usaBackup(nuovo); avviso('Backup importato'); },
     });
   });
   inp.click();
+}
+
+function usaBackup(nuovo) {
+  // importare un backup non chiude mesi passati
+  aggiorna({ ...nuovo, ultimoMeseAperto: M.chiave(oggi().y, oggi().m) });
+  chiediRateComprese();
+}
+
+// ---------- Backup automatico (a ogni apertura, sempre sulla stessa copia) ----------
+
+let auto = null; // esito dell'ultimo backup automatico: { quando, nome, file }
+
+const quandoTxt = (t) => new Date(t).toLocaleString('it-IT', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+function corpoBackupAuto() {
+  const dove = auto?.file === 'ok' ? ` nel file "${auto.nome}"` : " in una copia dentro l'app";
+  let nota = '';
+  if (auto?.file === 'permesso') nota = `Il browser non permette ancora di aggiornare "${auto.nome}": tocca "Consenti" e scegli di permetterlo a ogni visita.`;
+  else if (auto?.file === 'errore') nota = `Non riesco a scrivere "${auto.nome}" (spostato o eliminato?): scegli di nuovo il file.`;
+  else if (!fileSupportato()) nota = "Su questo dispositivo il browser non permette all'app di aggiornare un file da sola: la copia resta dentro l'app e si perde se la rimuovi o cancelli i dati del browser. Esporta ogni tanto un backup a mano.";
+  else if (!auto?.nome) nota = "Scegli una volta il file: a ogni apertura l'app lo sovrascriverà da sola.";
+  return `<p class="nota">${auto?.quando ? `Ultimo: ${esc(quandoTxt(auto.quando))}${esc(dove)}.` : 'Ancora nessun backup automatico.'}</p>
+    ${nota ? `<p class="nota">${esc(nota)}</p>` : ''}
+    ${auto?.file === 'permesso' ? `<button type="button" class="btn btn-primario pieno" data-azione="auto-consenti">Consenti</button>` : ''}
+    ${fileSupportato() ? `<button type="button" class="btn btn-contorno pieno" data-azione="auto-file">${auto?.nome ? 'Cambia file' : 'Scegli il file'}</button>` : ''}
+    ${auto?.quando ? '<button type="button" class="btn btn-contorno pieno" data-azione="auto-ripristina">Ripristina il backup automatico</button>' : ''}`;
+}
+
+async function backupAutomatico(chiediPermesso = false) {
+  // app vuota (primo avvio, dati cancellati o illeggibili): non si sovrascrive il backup buono
+  const testo = M.eVuoto(stato) ? null : JSON.stringify(M.perBackup(stato), null, 2);
+  auto = await eseguiBackupAuto(testo, chiediPermesso);
+  const box = document.getElementById('backup-auto');
+  if (box) box.innerHTML = corpoBackupAuto();
+  return auto;
+}
+
+/** Il permesso di scrivere il file si può chiedere solo dopo un tocco: al primo utile, una volta per apertura. */
+function permessoAlPrimoTocco() {
+  const prova = (ev) => {
+    // i pulsanti che aprono altre finestre del browser (esporta, importa…) hanno la precedenza
+    if (ev.target.closest?.('[data-azione]')) return;
+    document.removeEventListener('click', prova, true);
+    if (auto?.file === 'permesso') backupAutomatico(true);
+  };
+  document.addEventListener('click', prova, true);
+}
+
+async function scegliFileAuto() {
+  try {
+    if (!await scegliFile()) return;
+  } catch (e) {
+    avviso('Non è stato possibile scegliere il file.');
+    return;
+  }
+  const r = await backupAutomatico(true);
+  if (r.file === 'ok') avviso(`Backup automatico nel file "${r.nome}"`);
+}
+
+async function ripristinaAuto() {
+  let nuovo;
+  let copia;
+  try {
+    copia = await leggiCopia();
+    nuovo = M.normalizza(JSON.parse(copia.testo));
+  } catch (e) {
+    avviso('Backup automatico non disponibile.');
+    return;
+  }
+  conferma({
+    titolo: 'Ripristinare il backup automatico?',
+    testo: `I dati attuali verranno sostituiti da quelli del ${quandoTxt(copia.quando)}.`,
+    ok: 'Ripristina',
+    onOk: () => { usaBackup(nuovo); avviso('Backup ripristinato'); },
+  });
+}
+
+/**
+ * Dati di una versione precedente: le rate sono state tolte dalle Spese fisse (M.separaRate).
+ * Si chiede una volta sola se c'erano davvero.
+ */
+function chiediRateComprese() {
+  if (!stato.rateDaConfermare) return;
+  const r = righe.find((x) => M.stessoMese(x.ym, oggi())) ?? righe[0];
+  const prima = Object.entries(stato.rateDaConfermare).filter(([k, v]) => v != null && k <= r.chiave).sort().at(-1)?.[1] ?? r.spese;
+  const rispondi = (nuovo) => (chiudi) => { chiudi(); aggiorna(nuovo); backupAutomatico(); };
+  apriModale({
+    titolo: 'Le rate ora si contano a parte',
+    bloccante: true,
+    corpo: `<p>L'utile ora è Entrate − Spese fisse − <strong>Rate dei finanziamenti</strong>. Nelle Spese fisse le rate non vanno più incluse.</p>
+      <p>Le tue Spese fisse (${euro(prima)} a ${meseTxt(r.ym).toLowerCase()}) comprendevano già le rate dei finanziamenti inseriti nell'app?</p>
+      <p class="nota">Sì: le tolgo, e le Spese fisse diventano ${euro(r.spese)}. No: restano ${euro(prima)} e il saldo previsto scende, perché le rate non erano mai state contate.</p>
+      <p class="nota">Se nelle Spese fisse c'è anche un mutuo non inserito nei Finanziamenti, aggiungilo lì e poi toglilo dalle Spese fisse.</p>`,
+    azioni: [
+      { testo: 'No, non erano comprese', onClick: rispondi(M.ripristinaSpese(stato)) },
+      { testo: 'Sì, toglile', tipo: 'primario', onClick: rispondi(M.confermaRate(stato)) },
+    ],
+  });
 }
 
 // ---------- Compilazione guidata ----------
@@ -1182,21 +1289,6 @@ function apriGuidata() {
     onImporta: importaBackup,
     onEsci: () => {},
   });
-}
-
-function chiediBackupAvvio() {
-  const ultimo = localStorage.getItem(CHIAVE_BACKUP);
-  apriModale({
-    titolo: 'Vuoi fare un backup?',
-    info: 'backup',
-    classe: 'modale-info',
-    corpo: `<div class="testo-info">${testoHtml(RISCHI_BACKUP)}</div><p class="nota"><strong>${esc(ultimoBackupTxt())}</strong></p>`,
-    azioni: [
-      { testo: 'Non ora' },
-      { testo: 'Esporta backup', tipo: 'primario', onClick: async (chiudi) => { chiudi(); await esportaBackup(); } },
-    ],
-  });
-  return ultimo;
 }
 
 // ---------- Eventi globali ----------
@@ -1310,13 +1402,16 @@ document.addEventListener('click', (ev) => {
     case 'copia-link': copiaLink(); break;
     case 'esporta-backup': esportaBackup(); break;
     case 'importa-backup': importaBackup(); break;
+    case 'auto-file': scegliFileAuto(); break;
+    case 'auto-consenti': backupAutomatico(true); break;
+    case 'auto-ripristina': ripristinaAuto(); break;
     case 'esporta-excel': esportaExcel(); break;
     // con dati presenti la compilazione è precompilata e uscendo non cambia nulla: niente conferma
     case 'guidata': apriGuidata(); break;
     case 'cancella-tutto':
       conferma({
         titolo: 'Cancellare tutti i dati?',
-        testo: "Tutti i dati dell'app verranno eliminati e non potranno essere recuperati. Se vuoi conservarli, esporta prima un backup.",
+        testo: "Tutti i dati dell'app verranno eliminati. Resta solo l'ultimo backup automatico, con i dati di quando hai aperto l'app, finché non ne inserisci di nuovi. Se vuoi conservare quelli attuali, esporta prima un backup.",
         ok: 'Cancella tutto', pericolo: true,
         onOk: () => { ui.chiusura = null; aggiorna(M.vuoto(oggi())); apriGuidata(); },
       });
@@ -1330,6 +1425,7 @@ document.addEventListener('visibilitychange', () => {
   const prima = ui.chiusura;
   controllaCambioMese();
   if (ui.chiusura !== prima) render();
+  backupAutomatico();
 });
 
 // ---------- Avvio ----------
@@ -1342,9 +1438,10 @@ function costruisciNavbar() {
 costruisciNavbar();
 controllaCambioMese();
 render();
-// senza dati parte la compilazione guidata; altrimenti la domanda sul backup
+// senza dati parte la compilazione guidata
 if (M.eVuoto(stato)) apriGuidata();
-else chiediBackupAvvio();
+else chiediRateComprese();
+backupAutomatico().then((r) => { if (r.file === 'permesso') permessoAlPrimoTocco(); });
 navigator.storage?.persist?.().catch(() => {});
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

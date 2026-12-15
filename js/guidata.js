@@ -31,13 +31,17 @@ const MODELLI_SALVADANAI = [
 ];
 
 const VOCI_SPESA = [
-  ['casa', 'Affitto o rata del mutuo'],
+  ['casa', 'Affitto e condominio (non la rata del mutuo)'],
   ['bollette', 'Bollette (luce, gas, acqua, internet, telefono)'],
   ['spesa', 'Spesa alimentare e casa'],
   ['trasporti', 'Trasporti (carburante, mezzi pubblici)'],
   ['abbonamenti', 'Abbonamenti mensili (palestra, streaming…)'],
   ['altro', 'Altre spese regolari (figli, animali, svago…)'],
 ];
+
+/** Rate dei finanziamenti nel primo mese: si contano a parte dalle Spese fisse, finché c'è un residuo. */
+const rateMensili = (w) => w.finanziamenti.reduce((a, f) => a + Math.min(Math.abs(f.rata || 0), Math.abs(f.residuo || 0)), 0);
+const utileMensile = (w) => w.entrate - w.spese - rateMensili(w);
 
 const nomeMese = (m) => NOMI_MESI_LUNGHI[m - 1].toLowerCase();
 /** Nota per le voci precompilate attive in più mesi dell'anno. */
@@ -137,8 +141,8 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
         ${campo('Saldo del conto a inizio mese (€)', w.saldoIniziale, 'data-w="saldoIniziale"')}
         ${esempio('Se il 1° del mese l\'app della banca segnava 2.850 €, scrivi 2850.')}
         ${consiglio('Se non lo ricordi, usa il saldo di oggi: il primo mese sarà un po\' meno preciso, poi alla chiusura del mese l\'app si riallinea da sola. Se hai più conti, somma quelli che usi per le spese di tutti i giorni.')}
-        <h4>Prestiti e finanziamenti</h4>
-        <p>Hai prestiti o acquisti a rate? Per ognuno indica quanto ti resta da pagare e la rata mensile. Se non ne hai, vai avanti.</p>
+        <h4>Mutui, prestiti e finanziamenti</h4>
+        <p>Hai un mutuo, prestiti o acquisti a rate? Per ognuno indica quanto ti resta da pagare e la rata mensile. Se non ne hai, vai avanti.</p>
         ${w.finanziamenti.map((f, i) => `<section class="scheda voce-guidata">
           <div class="mese-testa"><h3>Finanziamento ${i + 1}</h3><button type="button" class="icona-btn" data-g-elimina="finanziamenti.${i}" aria-label="Elimina">${ICONE.cestino}</button></div>
           ${campoTesto('Nome', f.nome, `data-wt="finanziamenti.${i}.nome"`)}
@@ -146,7 +150,7 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
         </section>`).join('')}
         <button type="button" class="btn btn-contorno pieno" data-g="nuovo-finanziamento">${ICONE.piu}Aggiungi un finanziamento</button>
         ${esempio('Finanziamento auto: restano 6.400 € da pagare, rata di 220 € al mese.')}
-        ${consiglio('Il mutuo della casa di solito si inserisce come spesa fissa mensile (prossimo passo) e non qui: altrimenti il "Saldo netto totale" risulterebbe molto negativo per decenni.')}`,
+        ${consiglio('Inserisci qui anche il mutuo della casa. Le rate scritte qui vengono tolte da sole dall\'utile di ogni mese, finché c\'è un debito residuo: <strong>non ripeterle nelle spese fisse</strong> del prossimo passo. Con un mutuo il "Saldo netto totale" può essere molto negativo, perché conta tutto il debito: per i conti di ogni mese guarda il Saldo contabile.')}`,
     },
     {
       titolo: 'Entrate e spese di ogni mese',
@@ -158,17 +162,19 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
           <button type="button" class="btn btn-testo" data-g="dettaglio">Scrivo solo il totale</button></div>`
         : `${campo('Spese fisse mensili (€)', w.spese, 'data-w="spese" id="g-spese"')}
           <button type="button" class="btn btn-testo" data-g="dettaglio">Non lo so: aiutami a calcolarle</button>`}
+        <p class="avvertenza"><strong>Non includere le rate di mutui e finanziamenti</strong>: si inseriscono nel passo precedente e l'app le toglie da sola.</p>
         <div id="g-utile"></div>
-        ${consiglio('Nelle spese fisse metti tutto quello che esce ogni mese: casa, bollette, spesa, trasporti, abbonamenti. Una stima arrotondata va benissimo: se guardi gli estratti conto degli ultimi 3 mesi e fai la media, sarà ancora più precisa.')}`,
+        ${consiglio('Nelle spese fisse metti tutto quello che esce ogni mese, tranne le rate di mutui e finanziamenti: affitto, bollette, spesa, trasporti, abbonamenti. Una stima arrotondata va benissimo: se guardi gli estratti conto degli ultimi 3 mesi e fai la media, sarà ancora più precisa.')}`,
       live: () => {
         if (w.usaDettaglio) w.spese = Object.values(w.dettaglio).reduce((a, b) => a + b, 0);
-        const u = w.entrate - w.spese;
+        const u = utileMensile(w);
+        const rate = rateMensili(w);
         let msg = '';
         if (!w.entrate) msg = '';
-        else if (u < 0) msg = '<p class="avvertenza">Le spese superano le entrate: il saldo scenderà ogni mese. Controlla i valori o pensa a dove risparmiare.</p>';
+        else if (u < 0) msg = '<p class="avvertenza">Le spese e le rate superano le entrate: il saldo scenderà ogni mese. Controlla i valori o pensa a dove risparmiare.</p>';
         else if (u < w.entrate * 0.1) msg = '<p class="avvertenza">Ti resta meno del 10% delle entrate: le spese di fine anno potrebbero metterti in difficoltà.</p>';
         else msg = `<p class="nota">Ottimo: ogni mese metti da parte circa il ${Math.round((u / w.entrate) * 100)}% delle entrate.</p>`;
-        return `<div class="riga calcolata grande"><span>${w.usaDettaglio ? `Spese fisse ${euro(w.spese)} · ` : ''}Utile mensile</span><span class="${u < 0 ? 'neg' : ''}">${euro(u)}</span></div>${msg}`;
+        return `${rate ? `<div class="riga"><span>Rate dei finanziamenti (già inserite)</span><span>${euro(-rate)}</span></div>` : ''}<div class="riga calcolata grande"><span>${w.usaDettaglio ? `Spese fisse ${euro(w.spese)} · ` : ''}Utile mensile</span><span class="${u < 0 ? 'neg' : ''}">${euro(u)}</span></div>${msg}`;
       },
       liveId: 'g-utile',
     },
@@ -224,7 +230,7 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
       titolo: 'Salvadanai e obiettivi',
       html: () => {
         const anni = anniPeriodo();
-        const fondoConsigliato = w.spese ? w.spese * 3 : 0;
+        const fondoConsigliato = w.spese ? (w.spese + rateMensili(w)) * 3 : 0;
         return `<p>I salvadanai sono soldi che restano sul conto ma hanno già una destinazione. Scegli quelli che vuoi usare e, se vuoi, dai a ciascuno un obiettivo.</p>
         <div class="modelli">${w.salvadanai.map((v, i) => `<div class="modello${v.scelta ? ' scelto' : ''}">
           <button type="button" class="modello-testa" data-scegli="salvadanai.${i}" aria-pressed="${v.scelta}">
@@ -234,13 +240,13 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
             ${v.nota ? `<p class="nota">${esc(v.nota)}</p>` : ''}
             ${campo('Quanto c\'è già dentro (€)', v.saldo, `data-w="salvadanai.${i}.saldo"`)}
             ${campo('Obiettivo da raggiungere (€)', v.obiettivo, `data-w="salvadanai.${i}.obiettivo"`,
-              v.nome === 'Fondo emergenze' && fondoConsigliato ? `Consigliato: almeno 3 mesi di spese fisse = ${euro(fondoConsigliato)}` : 'Lascia vuoto se non hai un obiettivo')}
+              v.nome === 'Fondo emergenze' && fondoConsigliato ? `Consigliato: almeno 3 mesi di spese fisse e rate = ${euro(fondoConsigliato)}` : 'Lascia vuoto se non hai un obiettivo')}
             <div class="due-colonne">${selectMese(`data-ws="salvadanai.${i}.scadenzaMese"`, v.scadenzaMese, 'Entro il mese')}${selectAnno(`data-ws="salvadanai.${i}.scadenzaAnno"`, v.scadenzaAnno, anni, 'Entro l\'anno')}</div>
             ${v.senzaScadenza ? '<p class="nota">Ora non ha una scadenza: resta così finché non scegli mese o anno.</p>' : ''}
             <div id="g-quota-${i}"></div>
           </div>` : ''}</div>`).join('')}</div>
         <button type="button" class="btn btn-contorno pieno" data-g="nuovo-salvadanaio">${ICONE.piu}Aggiungi un altro salvadanaio</button>
-        ${consiglio(`Dai obiettivi SMART: <strong>S</strong>pecifici ("vacanza in Grecia", non "risparmiare"), <strong>M</strong>isurabili (un importo), r<strong>A</strong>ggiungibili con il tuo utile mensile${w.entrate ? ` (${euro(w.entrate - w.spese)})` : ''}, <strong>R</strong>ilevanti per te e definiti nel <strong>T</strong>empo (una scadenza). L'app ti dirà quanto mettere da parte ogni mese.`)}
+        ${consiglio(`Dai obiettivi SMART: <strong>S</strong>pecifici ("vacanza in Grecia", non "risparmiare"), <strong>M</strong>isurabili (un importo), r<strong>A</strong>ggiungibili con il tuo utile mensile${w.entrate ? ` (${euro(utileMensile(w))})` : ''}, <strong>R</strong>ilevanti per te e definiti nel <strong>T</strong>empo (una scadenza). L'app ti dirà quanto mettere da parte ogni mese.`)}
         ${esempio('Vacanze: dentro ci sono già 300 €, obiettivo 1.500 € entro giugno del prossimo anno.')}`;
       },
       live: () => {
@@ -254,7 +260,7 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
           else if (v.obiettivo > 0 && mancano === 0) t = '<p class="nota">Obiettivo già raggiunto!</p>';
           else if (v.obiettivo > 0 && mesi > 0) {
             const quota = mancano / mesi;
-            const utile = w.entrate - w.spese;
+            const utile = utileMensile(w);
             t = `<div class="riga calcolata"><span>Da mettere da parte</span><span>${euro(quota)} al mese</span></div>`;
             if (utile > 0 && quota > utile) t += '<p class="avvertenza">È più del tuo utile mensile: allunga la scadenza o riduci l\'obiettivo.</p>';
           } else if (v.obiettivo > 0) t = '<p class="avvertenza">Scegli una scadenza futura.</p>';
@@ -273,13 +279,16 @@ export function avviaGuidata({ oggi, iniziale = null, onFine, onImporta, onEsci 
         const ultimo = righe[righe.length - 1];
         const avvisi = [];
         if (!w.entrate) avvisi.push('Non hai inserito le entrate mensili: la proiezione mostrerà solo le spese.');
-        if (w.entrate && w.entrate - w.spese < 0) avvisi.push('Le spese mensili superano le entrate.');
+        if (w.entrate && utileMensile(w) < 0) avvisi.push('Le spese e le rate mensili superano le entrate.');
         if (r.disponibilita != null && Math.abs(r.disponibilita) > Math.max(500, w.entrate)) {
           avvisi.push('La Disponibilità di questo mese è molto lontana da zero: controlla che il saldo di inizio mese e il saldo di oggi siano corretti.');
         }
+        if (w.finanziamenti.some((f) => f.rata && !f.residuo)) {
+          avvisi.push('Un finanziamento ha la rata ma non il debito residuo: senza residuo la rata non viene contata. Torna a "Da dove parti" e inseriscilo.');
+        }
         return `<p>Ecco il tuo Portafoglio. Controlla i numeri: se qualcosa non torna, torna indietro e correggi.</p>
         <section class="scheda">
-          <div class="riga calcolata"><span>Utile mensile</span><span class="${w.entrate - w.spese < 0 ? 'neg' : ''}">${euro(w.entrate - w.spese)}</span></div>
+          <div class="riga calcolata"><span>Utile mensile</span><span class="${utileMensile(w) < 0 ? 'neg' : ''}">${euro(utileMensile(w))}</span></div>
           <div class="riga"><span>Voci periodiche</span><span>${s.voci.filter((v) => v.tipo === 'PERIODICO').length}</span></div>
           <div class="riga"><span>Voci una tantum</span><span>${s.voci.filter((v) => v.tipo === 'EXTRA').length}</span></div>
           <div class="riga"><span>Salvadanai</span><span>${s.salvadanai.length}</span></div><hr>

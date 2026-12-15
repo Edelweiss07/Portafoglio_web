@@ -20,9 +20,9 @@ const stato = () => ({
   finanziamenti: [{ id: 'f', nome: 'Auto', residuo: 1000, rata: 100 }],
   salvadanai: [{ id: 'x', nome: 'X', frasi: M.FRASI_SALVADANAIO_PREDEFINITE }, { id: 'y', nome: 'Y', frasi: M.FRASI_SALVADANAIO_PREDEFINITE }],
   mesi: {
-    '2026-01': { extra: 0, entrate: 2000, spese: 1500 },
+    '2026-01': { extra: 0, entrate: 2000, spese: 1400 }, // più 100 di rata
     '2026-04': { extra: 250, salvadanai: { x: 300, y: 200 } },
-    '2026-06': { extra: 0, spese: 1700 },
+    '2026-06': { extra: 0, spese: 1600 },
   },
 });
 const riga = (s, m) => M.proiezione(s).find((r) => r.ym.m === m);
@@ -67,14 +67,14 @@ test('applica solo al mese', () => {
 
 test('applica fino alla prossima modifica', () => {
   const s = M.impostaCampi(stato(), { y: 2026, m: 3 }, { spese: 1000 }, 'FINO_PROSSIMA');
-  assert.deepEqual(M.proiezione(s).slice(0, 7).map((r) => r.spese), [1500, 1500, 1000, 1000, 1000, 1700, 1700]);
+  assert.deepEqual(M.proiezione(s).slice(0, 7).map((r) => r.spese), [1400, 1400, 1000, 1000, 1000, 1600, 1600]);
 });
 
 test('applica a tutti i successivi', () => {
   const s = M.impostaCampi(stato(), { y: 2026, m: 3 }, { spese: 1000, entrate: 2100 }, 'TUTTI');
   const r = M.proiezione(s);
   assert.ok(r.slice(2).every((x) => x.spese === 1000 && x.entrate === 2100));
-  vicino(r[1].spese, 1500);
+  vicino(r[1].spese, 1400);
   vicino(r[1].entrate, 2000);
 });
 
@@ -191,7 +191,7 @@ test('compilazione guidata crea lo stato', () => {
   const r = {
     inizio: { y: 2026, m: 11 }, anni: 3,
     saldoIniziale: 3000, residuo: 5000, rata: 200,
-    entrate: 2200, spese: 1500,
+    entrate: 2200, spese: 1300,
     corrente: { saldo: 3100, debiti: 120, crediti: 0, residuoCarte: 900 }, plafond: 1500,
     periodiche: [{ nome: 'Tredicesima', importo: 2000, entrata: true, mese: 12 }, { nome: 'Bollo auto', importo: 200, entrata: false, mese: 2 }, { nome: '', importo: 50, mese: 1 }],
     straordinarie: [{ nome: 'Lavatrice', importo: 450, entrata: false, mese: 3, anno: 2027 }],
@@ -341,7 +341,7 @@ test('più finanziamenti: residui separati e totale', () => {
 test('estinzione dei finanziamenti: dal più basso, senza andare in negativo', () => {
   const s = M.vuoto({ y: 2026, m: 1 });
   s.impostazioni.saldoIniziale = 0;
-  s.mesi['2026-01'] = { extra: 0, entrate: 1000, spese: 500 };
+  s.mesi['2026-01'] = { extra: 0, entrate: 1000, spese: 250 };
   s.finanziamenti = [
     { id: 'grande', nome: 'Auto', residuo: 3000, rata: 200 },
     { id: 'piccolo', nome: 'Telefono', residuo: 600, rata: 50 },
@@ -412,9 +412,9 @@ test('riordino delle voci', () => {
   assert.equal(M.riordinaVoci(s, ['c', 'zz']), s);
 });
 
-test('estinzione attivata: residuo pagato e rate risparmiate', () => {
+test('estinzione attivata: residuo pagato e utile senza più la rata', () => {
   const s = M.vuoto({ y: 2026, m: 1 });
-  s.mesi['2026-01'] = { extra: 0, entrate: 1000, spese: 500 };
+  s.mesi['2026-01'] = { extra: 0, entrate: 1000, spese: 250 };
   s.finanziamenti = [
     { id: 'grande', nome: 'Auto', residuo: 3000, rata: 200 },
     { id: 'piccolo', nome: 'Telefono', residuo: 600, rata: 50 },
@@ -427,7 +427,7 @@ test('estinzione attivata: residuo pagato e rate risparmiate', () => {
   assert.deepEqual(r.slice(0, 4).map((x) => x.saldoContabile), [500, 500, 1050, 1600]);
   assert.deepEqual(r.slice(0, 3).map((x) => x.finanziamenti.piccolo.residuo), [550, 0, 0]);
   vicino(r[1].estinzione, 500);
-  vicino(r[2].rateRisparmiate, 50);
+  assert.deepEqual(r.slice(0, 3).map((x) => x.utile), [500, 500, 550]);
   assert.deepEqual(r.slice(0, 3).map((x) => x.rata), [250, 250, 200]);
   // ogni mese il saldo è quello di prima meno il residuo che non c'è più
   r.forEach((x, i) => { if (i >= 1) vicino(x.saldoContabile, base[i].saldoContabile - base[i].finanziamenti.piccolo.residuo); });
@@ -615,4 +615,96 @@ test('al cambio del mese il plafond di ogni carta va nei Debiti', () => {
   vicino(chiusura.importo, M.riepilogo(s, { y: 2026, m: 1 }).disponibilita);
   // stesso mese: niente di nuovo
   assert.equal(M.aperturaApp(dopo, { y: 2026, m: 3 }).stato, dopo);
+});
+
+// ---------- Rate nell'utile ----------
+
+/** Saldo con la regola delle versioni fino alla 1.5: rate già comprese nelle Spese fisse, risparmiate dopo l'estinzione. */
+const saldiVecchi = (s) => {
+  let saldo = s.impostazioni.saldoIniziale;
+  const senza = M.proiezione(M.senzaEstinzioni(s));
+  return M.proiezione(s).map((r, i) => {
+    saldo += r.entrate - r.spese + r.extra + r.periodico - r.estinzione + (senza[i].rata - r.rata);
+    return saldo;
+  });
+};
+const vecchioStato = () => {
+  const s = stato();
+  s.mesi['2026-01'].spese = 1500;
+  s.mesi['2026-06'].spese = 1700;
+  s.finanziamenti = [{ id: 'f', nome: 'Auto', residuo: 5000, rata: 100 }, { id: 'g', nome: 'Divano', residuo: 5000, rata: 50 }];
+  s.mesi['2026-08'] = { extra: 0, rate: { f: 200 } };
+  return s;
+};
+
+test('utile: toglie le rate finché c\'è un residuo', () => {
+  const s = M.vuoto({ y: 2026, m: 1 });
+  s.mesi['2026-01'] = { extra: 0, entrate: 2000, spese: 1500 };
+  s.finanziamenti = [{ id: 'f', nome: 'Auto', residuo: 250, rata: 100 }];
+  const r = M.proiezione(s);
+  assert.deepEqual(r.slice(0, 4).map((x) => x.utile), [400, 400, 450, 500]);
+  assert.deepEqual(r.slice(0, 4).map((x) => x.saldoContabile), [400, 800, 1250, 1750]);
+});
+
+test('dati di prima: le rate escono dalle Spese fisse e il saldo non cambia', () => {
+  const v = vecchioStato();
+  const n = M.normalizza(v);
+  assert.equal(n.rateInUtile, true);
+  assert.equal(n.mesi['2026-01'].spese, 1350);
+  assert.equal(n.mesi['2026-06'].spese, 1550);
+  assert.equal(n.mesi['2026-08'].spese, 1450);
+  assert.deepEqual(M.proiezione(n).map((r) => r.saldoContabile), saldiVecchi(v));
+  // anche con un'estinzione attiva
+  const e = { ...v, finanziamenti: v.finanziamenti.map((f) => (f.id === 'g' ? { ...f, estinzione: '2026-04' } : f)) };
+  assert.deepEqual(M.proiezione(M.normalizza(e)).map((r) => r.saldoContabile), saldiVecchi(e));
+  // una volta sola: rileggendo non si tolgono di nuovo, e la domanda resta finché non si risponde
+  assert.deepEqual(M.normalizza(JSON.parse(JSON.stringify(n))), n);
+  assert.deepEqual(M.normalizza(JSON.parse(JSON.stringify(M.perBackup(n)))), n);
+  const si = M.confermaRate(n);
+  assert.equal(si.rateDaConfermare, undefined);
+  assert.deepEqual(si.mesi, n.mesi);
+  const no = M.ripristinaSpese(n);
+  assert.equal(no.rateDaConfermare, undefined);
+  assert.deepEqual(no.mesi, v.mesi);
+});
+
+test('dati di prima: finito il finanziamento la rata non resta nelle spese', () => {
+  const v = vecchioStato();
+  v.mesi = { '2026-01': { extra: 0, entrate: 2000, spese: 1500 } };
+  v.finanziamenti = [{ id: 'f', nome: 'Auto', residuo: 300, rata: 100 }];
+  const r = M.proiezione(M.normalizza(v));
+  assert.deepEqual(r.slice(0, 5).map((x) => x.utile), [500, 500, 500, 600, 600]);
+  // spese già abbassate a mano dopo la fine: non si abbassano due volte
+  v.mesi['2026-04'] = { extra: 0, spese: 1400 };
+  assert.deepEqual(M.proiezione(M.normalizza(v)).slice(2, 5).map((x) => x.utile), [500, 600, 600]);
+});
+
+test('dati di prima: niente domanda senza finanziamenti o se le spese sono più basse delle rate', () => {
+  const v = vecchioStato();
+  const senza = M.normalizza({ ...v, finanziamenti: [] });
+  assert.equal(senza.rateDaConfermare, undefined);
+  assert.equal(senza.mesi['2026-01'].spese, 1500);
+  v.mesi['2026-01'].spese = 20;
+  const basse = M.normalizza(v);
+  assert.equal(basse.rateDaConfermare, undefined);
+  assert.equal(basse.mesi['2026-01'].spese, 20);
+});
+
+test('backup verso Android: le spese comprendono le rate e il saldo è lo stesso', () => {
+  const s = { ...M.confermaRate(M.normalizza(vecchioStato())) };
+  s.finanziamenti[1].estinzione = '2026-04';
+  const b = JSON.parse(JSON.stringify(M.perBackup(s)));
+  // calcolo dell'app Android: entrate − spese + extra + periodico
+  let saldo = 1000; let entrate = 0; let spese = 0;
+  const android = M.proiezione(s).map((r) => {
+    const m = b.mesi[r.chiave] || {};
+    entrate = m.entrate ?? entrate; spese = m.spese ?? spese;
+    saldo += entrate - spese + r.extra + r.periodico;
+    return saldo;
+  });
+  assert.deepEqual(android, M.proiezione(s).map((r) => r.saldoContabile));
+  // ritorno dal backup web e da uno riesportato dall'app Android
+  assert.deepEqual(M.normalizza(b).mesi, s.mesi);
+  const { finanziamenti: _f, rateInUtile: _r, speseComprendonoRate: _s, ...daAndroid } = b;
+  assert.deepEqual(M.proiezione(M.normalizza(daAndroid)).map((r) => r.saldoContabile), android);
 });
