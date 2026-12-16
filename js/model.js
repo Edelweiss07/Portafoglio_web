@@ -70,6 +70,8 @@ export function vuoto(oggi) {
     mesi: {},
     // le Spese fisse non comprendono le rate dei finanziamenti (vedi separaRate)
     rateInUtile: true,
+    // mesi[k].extra è la Disponibilità del mese prima di k (vedi spostaExtra)
+    extraMesePrecedente: true,
     ultimoMeseAperto: chiave(oggi.y, oggi.m),
   };
 }
@@ -275,7 +277,10 @@ function conMese(s, k, m) {
 /**
  * Calcola mese per mese. Regole:
  *  Utile = Entrate nette − Spese fisse − Rate dei finanziamenti pagate nel mese
- *  Saldo contabile = precedente + Utile + Extra (manuale + voci straordinarie) + Periodico
+ *  Saldo contabile = precedente + Utile + Extra mese precedente + Voci straordinarie + Periodico
+ *  Extra mese precedente = Disponibilità del mese prima: per i mesi chiusi è quella salvata in
+ *   mesi[k].extra; per il mese dopo quello corrente (ultimoMeseAperto) è la Disponibilità di adesso,
+ *   ricalcolata ogni volta. Nel primo mese non c'è: è già compresa nel saldo iniziale.
  *  Residuo di ogni finanziamento = precedente − sua Rata (mai sotto zero)
  *  Residuo finanziamenti = somma dei residui; Rata finanziamenti = somma delle rate pagate
  *  Saldo netto totale = Saldo contabile − salvadanai − residuo finanziamenti
@@ -305,6 +310,7 @@ export function proiezione(s) {
   Object.keys(s.mesi).filter((k) => indice(parseChiave(k)) < indice(inizio)).sort()
     .forEach((k) => applica(s.mesi[k]));
 
+  const corrente = /^\d{4}-\d{2}$/.test(s.ultimoMeseAperto || '') ? indice(parseChiave(s.ultimoMeseAperto)) : null;
   const righe = [];
   let saldo = imp.saldoIniziale;
   for (let i = indice(inizio); i <= indice(fine); i++) {
@@ -319,7 +325,9 @@ export function proiezione(s) {
       if (voce.tipo === 'PERIODICO') periodico += voce.importo;
       else if (voce.anno == null || voce.anno === ym.y) extraVoci += voce.importo;
     }
-    const extraManuale = m.extra || 0;
+    let extraPrecedente = righe.length ? m.extra || 0 : 0;
+    // qui saldo è ancora quello del mese prima, cioè il target del mese corrente
+    if (righe.length && i - 1 === corrente) extraPrecedente += saldoDisponibile(s) - saldo;
     const finanziamenti = {};
     let rata = 0;
     let residuo = 0;
@@ -345,7 +353,7 @@ export function proiezione(s) {
       residuo += residui[f.id];
     }
     const utile = v.entrate - v.spese - rata;
-    saldo += utile + extraManuale + extraVoci + periodico - estinzione;
+    saldo += utile + extraPrecedente + extraVoci + periodico - estinzione;
     const salvadanai = {};
     const nettiSalv = {};
     let progressivo = saldo;
@@ -360,7 +368,7 @@ export function proiezione(s) {
     righe.push({
       ym, chiave: k,
       entrate: v.entrate, spese: v.spese, utile,
-      extraManuale, extraVoci, extra: extraManuale + extraVoci, periodico,
+      extraPrecedente, extraVoci, extra: extraPrecedente + extraVoci, periodico,
       saldoContabile: saldo,
       rata, residuoFinanziamenti: residuo, finanziamenti, estinzione,
       saldoNettoFinanziamenti: saldo - residuo,
@@ -501,6 +509,12 @@ function normalizzaVociCD(elenco, prefisso) {
   });
 }
 
+/** Saldo disponibile di adesso = Saldo corrente − Debiti + Crediti − Spese carte attuali. */
+function saldoDisponibile(s) {
+  const c = s.saldoCorrente;
+  return c.saldo - totaleVoci(c.debiti) + totaleVoci(c.crediti) - (s.impostazioni.plafondCarte - c.residuoCarte);
+}
+
 export function riepilogo(s, mese, righe = proiezione(s)) {
   const c = s.saldoCorrente;
   const riga = righe.find((r) => stessoMese(r.ym, mese));
@@ -509,22 +523,27 @@ export function riepilogo(s, mese, righe = proiezione(s)) {
   const saldoNetto = c.saldo - debiti + crediti;
   const speseCarte = s.impostazioni.plafondCarte - c.residuoCarte;
   const target = riga ? riga.saldoContabile : null;
-  const saldoDisponibile = saldoNetto - speseCarte;
+  const disponibile = saldoDisponibile(s);
   return {
-    mese, crediti, debiti, saldoNetto, speseCarte, target, saldoDisponibile,
-    disponibilita: target == null ? null : saldoDisponibile - target,
+    mese, crediti, debiti, saldoNetto, speseCarte, target, saldoDisponibile: disponibile,
+    disponibilita: target == null ? null : disponibile - target,
   };
 }
 
-/** Riporta la Disponibilità del mese sull'Extra del mese. */
+/**
+ * Chiude il mese: la sua Disponibilità diventa definitiva come Extra mese precedente del mese dopo.
+ * La proiezione non cambia, perché quel valore era già contato (vedi proiezione).
+ */
 export function chiudiMese(s, mese) {
   const d = riepilogo(s, mese).disponibilita;
   if (d == null) return s;
   const n = clona(s);
-  const k = chiave(mese.y, mese.m);
+  const dopo = succ(mese);
+  const k = chiave(dopo.y, dopo.m);
   const m = n.mesi[k] || { extra: 0 };
   m.extra = (m.extra || 0) + d;
   conMese(n, k, m);
+  n.ultimoMeseAperto = k;
   return n;
 }
 
@@ -677,7 +696,7 @@ export function impostaCampi(s, ym, valori, applica) {
 
 /**
  * Salva extra (se indicato) e rate del mese e poi i campi cambiati.
- * extra undefined: resta quello già salvato (es. la Disponibilità riportata a fine mese).
+ * extra undefined: resta quello già salvato (la Disponibilità del mese prima).
  * rate: { idFinanziamento: rata }; una rata si salva nel mese solo se diversa da quella ereditata.
  */
 export function salvaMese(s, ym, extra, rate, cambi, applica) {
@@ -1018,6 +1037,31 @@ export function ripristinaSpese(s) {
   return n;
 }
 
+// ---------- Extra mese precedente ----------
+
+/**
+ * Dati delle versioni fino alla 1.6 (e dell'app Android): la Disponibilità di un mese chiuso era
+ * sommata all'Extra dello stesso mese. La sposta nel mese dopo, come Extra mese precedente: dal mese
+ * corrente in poi il Saldo contabile resta uguale. Gli extra dal mese corrente in poi restano dove sono;
+ * quello del primo mese, che la proiezione non conta più, passa nel saldo iniziale.
+ */
+function spostaExtra(s) {
+  const k0 = chiave(s.impostazioni.inizioAnno, s.impostazioni.inizioMese);
+  const extra = Object.entries(s.mesi).filter(([k, m]) => k >= k0 && m.extra).map(([k, m]) => [k, m.extra]);
+  for (const [k] of extra) s.mesi[k].extra = 0;
+  for (const [k, x] of extra) {
+    const ym = parseChiave(k);
+    const dopo = succ(ym);
+    if (k < (s.ultimoMeseAperto || '')) {
+      const kd = chiave(dopo.y, dopo.m);
+      s.mesi[kd] = s.mesi[kd] || { extra: 0 };
+      s.mesi[kd].extra += x;
+    } else if (k === k0) s.impostazioni.saldoIniziale += x;
+    else s.mesi[k].extra += x;
+  }
+  for (const k of Object.keys(s.mesi)) if (meseVuoto(s.mesi[k])) delete s.mesi[k];
+}
+
 // ---------- Lettura di un backup (anche delle versioni precedenti dell'app Android) ----------
 
 const num = (x, d = 0) => (typeof x === 'number' && isFinite(x) ? x : d);
@@ -1072,7 +1116,8 @@ export function normalizza(o) {
       if (m.salvDiana != null) salv.diana = m.salvDiana;
     }
     const utileVecchio = versione < 3 ? m.utile : undefined;
-    const nm = { extra: num(m.extra) };
+    // file di backup: "extra" è nel mese chiuso (per l'app Android), il valore vero è extraPrecedente
+    const nm = { extra: num(o.extraMesePrecedente === true && o.extraComeAndroid === true ? m.extraPrecedente : m.extra) };
     if (m.entrate != null) nm.entrate = m.entrate; else if (utileVecchio != null) nm.entrate = utileVecchio;
     // file di backup: in "spese" ci sono anche le rate (per l'app Android), il valore vero è speseSenzaRate
     const spese = o.rateInUtile === true && o.speseComprendonoRate === true ? m.speseSenzaRate : m.spese;
@@ -1123,8 +1168,10 @@ export function normalizza(o) {
     },
     voci, finanziamenti, salvadanai, mesi,
     rateInUtile: true,
+    extraMesePrecedente: true,
   };
   if (o.ultimoMeseAperto) s.ultimoMeseAperto = String(o.ultimoMeseAperto);
+  if (o.extraMesePrecedente !== true) spostaExtra(s);
   if (o.rateInUtile !== true) return separaRate(s);
   if (o.rateDaConfermare && typeof o.rateDaConfermare === 'object') s.rateDaConfermare = clona(o.rateDaConfermare);
   return s;
@@ -1135,13 +1182,25 @@ export function normalizza(o) {
  * dell'app Android (residuo iniziale totale e rata totale mese per mese), così l'app Android calcola
  * lo stesso residuo; allo stesso modo contiene i totali di Crediti e Debiti come Non accreditato /
  * Non addebitato. Nell'app Android le Spese fisse comprendono le rate: con dei finanziamenti "spese" è
- * la somma delle due cose e il valore della web app va in speseSenzaRate. Rileggendo il file qui valgono gli elenchi e quei campi vengono ignorati.
+ * la somma delle due cose e il valore della web app va in speseSenzaRate. Anche l'Extra mese precedente
+ * nell'app Android sta nel mese chiuso: lì va in "extra" e il valore della web app è in extraPrecedente. Rileggendo il file qui valgono gli elenchi e quei campi vengono ignorati.
  */
 export function perBackup(s) {
   const n = clona(s);
   const righe = proiezione(s);
   n.impostazioni.residuoIniziale = (s.finanziamenti || []).reduce((a, f) => a + Math.max(0, f.residuo || 0), 0);
   n.rateInUtile = true;
+  n.extraMesePrecedente = true;
+  n.extraComeAndroid = true;
+  for (const m of Object.values(n.mesi)) m.extra = 0;
+  for (const [k, m] of Object.entries(s.mesi)) {
+    if (!m.extra) continue;
+    n.mesi[k].extraPrecedente = m.extra;
+    if (!righe.length || k <= righe[0].chiave) continue;
+    const prec = daIndice(indice(parseChiave(k)) - 1);
+    const kp = chiave(prec.y, prec.m);
+    n.mesi[kp] = { ...n.mesi[kp], extra: m.extra };
+  }
   const conRate = (s.finanziamenti || []).length > 0;
   if (conRate) {
     n.speseComprendonoRate = true;

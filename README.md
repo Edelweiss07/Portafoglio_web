@@ -16,7 +16,7 @@ Voci periodiche e straordinarie, Salvadanai con obiettivi, frasi motivazionali, 
 - **Minimo e massimo della proiezione**: nella scheda Proiezione il mese con il Saldo contabile più basso
   e quello con il più alto di tutto il periodo sono segnati sul grafico (Min / Max), hanno un'etichetta
   nell'elenco dei mesi e una scheda dedicata con la frase motivazionale; toccandoli si apre quel mese.
-- **Dettaglio delle voci del mese**: nella scheda di un mese della Proiezione, toccando "Extra (voci straordinarie)"
+- **Dettaglio delle voci del mese**: nella scheda di un mese della Proiezione, toccando "Voci straordinarie"
   o "Periodico" si apre una finestra con le singole voci straordinarie o periodiche del mese e il totale.
 - **Home compatta**: all'apertura si vede solo la scheda Target e saldo (con i calcoli del saldo); le altre schede si aprono e chiudono toccandone il titolo.
 - **Più carte di credito**: in Impostazioni → Carte di credito, ognuna con nome e plafond.
@@ -36,6 +36,9 @@ salvati come elenco; nel file ci sono anche residuo e rata totali, così l'app A
 Nell'app Android le Spese fisse comprendono le rate: nel file `spese` è la somma delle due cose (così il saldo torna
 anche lì) e il valore della web app è in `speseSenzaRate`. Importando un backup Android o di una versione fino alla
 1.5 le rate vengono tolte dalle Spese fisse e l'app chiede conferma.
+Fino alla 1.6, e nell'app Android, la Disponibilità di un mese chiuso era sommata all'Extra dello stesso mese: nel file
+`extra` segue ancora quella regola e il valore della web app è in `extraPrecedente`. I dati vecchi vengono convertiti da
+soli: i mesi chiusi mostrano il saldo previsto prima del riporto, dal mese corrente in poi i saldi salvati restano uguali.
 
 ## Pubblicarla con GitHub Pages (account gratuito)
 
@@ -84,7 +87,7 @@ Google Drive, e-mail). Se l'app è vuota il backup automatico non parte, per non
 - Utile = Entrate nette − Spese fisse − Rate dei finanziamenti pagate nel mese
   (nelle Spese fisse non vanno incluse le rate di mutui e finanziamenti)
 - Periodico = somma delle voci periodiche attive nel mese
-- Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico − Estinzioni
+- Saldo contabile = Saldo contabile del mese prima + Utile + Extra mese precedente + Voci straordinarie + Periodico − Estinzioni
   (solo per i finanziamenti con "Estingui" attivo: residuo pagato nel mese scelto, poi niente più rate)
 - Residuo di ogni finanziamento = Residuo del mese prima − sua Rata; Residuo finanziamenti = somma dei residui
   (finito il residuo la rata non si paga più e l'utile sale)
@@ -102,7 +105,9 @@ Google Drive, e-mail). Se l'app è vuota il backup automatico non parte, per non
 - Spese carte attuali = Plafond − Residuo carte
 - Saldo disponibile = Saldo contabile di oggi − Spese carte attuali
 - Disponibilità = Saldo disponibile − Target saldo (Saldo contabile previsto per il mese corrente)
-- A inizio mese, alla prima apertura, la Disponibilità del mese finito viene sommata all'Extra di quel mese;
+- Extra mese precedente = Disponibilità del mese prima. Nel mese dopo quello corrente è la Disponibilità di adesso,
+  ricalcolata a ogni modifica; nel primo mese della proiezione non c'è (è già nel saldo iniziale)
+- A inizio mese, alla prima apertura, l'Extra mese precedente del mese nuovo diventa definitivo;
   poi ogni voce periodica o straordinaria attiva nel mese nuovo viene aggiunta come voce di Crediti (importo positivo)
   o di Debiti (importo negativo, segnato in positivo), con il nome della voce come commento, e il plafond di ogni
   carta di credito viene aggiunto ai Debiti. I crediti e debiti già presenti non vengono toccati.
