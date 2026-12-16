@@ -29,17 +29,19 @@ export const INFO = {
   home: ['Home', `La Home mostra come stai andando nel mese corrente rispetto alla proiezione.
 
 1. Aggiorna i "Dati correnti" guardando conto e carte.
-2. Leggi la Disponibilità nella scheda "Target del mese": se è positiva sei avanti rispetto al piano, se è negativa sei indietro.
-All'apertura si vede solo il Target del mese: tocca il titolo delle altre schede per aprirle o chiuderle.
+2. Leggi la Disponibilità nella scheda "Target e saldo": se è positiva sei avanti rispetto al piano, se è negativa sei indietro.
+All'apertura si vede solo la scheda Target e saldo: tocca il titolo delle altre schede per aprirle o chiuderle.
 3. Se hai salvadanai con un obiettivo, ne vedi l'avanzamento.
-4. In Crediti e Debiti segni i soldi che devi ricevere o pagare: entrano nel Saldo netto.
+4. In Crediti e Debiti segni i soldi che devi ricevere o pagare: entrano nel Saldo contabile di oggi.
 
 A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra e le voci periodiche e straordinarie del mese nuovo vengono aggiunte a Crediti (entrate) e Debiti (uscite), una per voce; ai Debiti si aggiunge anche il plafond di ogni carta di credito. I crediti e debiti che c'erano già restano come sono.
 
 ${GRASSETTO}`],
 
-  targetMese: ['Target del mese', `• Target saldo: il Saldo contabile previsto dalla proiezione per il mese corrente.
-• Saldo disponibile = Saldo netto − Spese carte attuali.
+  targetMese: ['Target e saldo', `• Target saldo: il Saldo contabile previsto dalla proiezione per il mese corrente.
+• Saldo contabile (di oggi) = Saldo corrente − Debiti totali + Crediti totali.
+• Spese carte attuali = Disponibilità carte (plafond) − Residuo carte.
+• Saldo disponibile = Saldo contabile di oggi − Spese carte attuali.
 • Disponibilità = Saldo disponibile − Target saldo.
 
 Disponibilità positiva: hai più soldi di quanto previsto. Negativa: sei sotto il piano.
@@ -58,7 +60,7 @@ Le carte di credito e il loro plafond si impostano in Impostazioni (sezione Cart
   crediti: ['Crediti', `Soldi che devi ricevere e che non sono ancora sul conto: un rimborso, uno stipendio già certo, un prestito fatto a qualcuno.
 • Tocca "+ Aggiungi credito" per una nuova voce: scrivi l'importo e, a lato, un breve commento per ricordarti di cosa si tratta.
 • Il cestino elimina la voce. Quando il credito arriva sul conto, eliminalo e aggiorna il Saldo corrente.
-• Crediti totali = somma di tutte le voci. Si aggiunge al Saldo netto.
+• Crediti totali = somma di tutte le voci. Si aggiunge al Saldo contabile di oggi.
 • A inizio mese le voci periodiche e straordinarie positive del mese vengono aggiunte qui in automatico, con il nome della voce come commento.
 
 ${GRASSETTO}`],
@@ -66,15 +68,9 @@ ${GRASSETTO}`],
   debiti: ['Debiti', `Soldi che devi ancora pagare e che non sono ancora usciti dal conto: un addebito in arrivo, un bonifico da fare, un prestito da restituire.
 • Tocca "+ Aggiungi debito" per una nuova voce: scrivi l'importo (positivo) e, a lato, un breve commento.
 • Il cestino elimina la voce. Quando il debito esce dal conto, eliminalo e aggiorna il Saldo corrente.
-• Debiti totali = somma di tutte le voci. Si toglie dal Saldo netto.
+• Debiti totali = somma di tutte le voci. Si toglie dal Saldo contabile di oggi.
 • A inizio mese le voci periodiche e straordinarie negative del mese vengono aggiunte qui in automatico, con il nome della voce come commento, e così il plafond di ogni carta di credito (commento "Plafond" e nome della carta).
 Le spese con le carte di credito non vanno qui: si contano con il Residuo carte.
-
-${GRASSETTO}`],
-
-  calcoli: ['Calcoli', `• Saldo netto = Saldo corrente − Debiti totali + Crediti totali.
-• Spese carte attuali = Disponibilità carte (plafond) − Residuo carte.
-• Saldo disponibile = Saldo netto − Spese carte attuali.
 
 ${GRASSETTO}`],
 

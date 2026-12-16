@@ -12,7 +12,7 @@ import {
   sezione,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.6.0';
+export const VERSIONE_APP = '1.6.1';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -194,21 +194,17 @@ function avanzamentoHtml(sv, a, conNome = true) {
   </div>`;
 }
 
+/** Scheda "Target e saldo": confronto con il target, poi i calcoli da cui nasce il Saldo disponibile. */
 function homeTarget() {
   const r = M.riepilogo(stato, oggi(), righe);
   const frase = M.frasePer(r.disponibilita, stato.impostazioni.frasi);
   return `${rigaValore('Target saldo', r.target)}${rigaValore('Saldo disponibile', r.saldoDisponibile)}<hr>
     ${rigaValore('Disponibilità', r.disponibilita, { grande: true })}
     ${r.target == null ? '<p class="errore piccolo">Il mese corrente è fuori dal periodo della proiezione: controlla le Impostazioni.</p>'
-    : frase ? `<p class="frase">${esc(frase)}</p>` : ''}`;
-}
-
-function homeCalcoli() {
-  const r = M.riepilogo(stato, oggi(), righe);
-  return `${rigaValore('Saldo netto', r.saldoNetto, { grande: true })}
+    : frase ? `<p class="frase">${esc(frase)}</p>` : ''}
+    <hr>${rigaValore('Saldo contabile', r.saldoNetto, { grande: true })}
     ${riga('Disponibilità carte (plafond)', stato.impostazioni.plafondCarte)}
     ${rigaValore('Spese carte attuali', r.speseCarte)}
-    ${rigaValore('Saldo disponibile', r.saldoDisponibile, { grande: true })}
     ${r.target != null ? `<button type="button" class="btn btn-contorno pieno" data-azione="parametri" data-mese="${M.chiave(oggi().y, oggi().m)}">${ICONE.matita}Parametri del mese</button>` : ''}
     <p class="nota">I valori in grassetto sono calcolati automaticamente.</p>`;
 }
@@ -245,7 +241,6 @@ const riassuntoHome = {
   correnti: () => `Saldo ${euro(stato.saldoCorrente.saldo)} · residuo carte ${euro(stato.saldoCorrente.residuoCarte)}`,
   crediti: () => `Totale ${euro(M.totaleVoci(stato.saldoCorrente.crediti))}`,
   debiti: () => `Totale ${euro(M.totaleVoci(stato.saldoCorrente.debiti))}`,
-  calcoli: () => `Saldo disponibile ${euro(M.riepilogo(stato, oggi(), righe).saldoDisponibile)}`,
 };
 
 function paginaHome() {
@@ -258,7 +253,7 @@ function paginaHome() {
     ${ch ? `<div class="banner"><strong>${meseTxt(ch.mese)} chiuso</strong>
       <p>La Disponibilità di fine mese (${euro(ch.importo)}) è stata riportata su Extra e la proiezione è stata ricalcolata.${ch.vociAggiunte ? ` ${ch.vociAggiunte === 1 ? 'La voce periodica o straordinaria di questo mese è stata aggiunta' : `Le ${ch.vociAggiunte} voci periodiche e straordinarie di questo mese sono state aggiunte`} a Crediti e Debiti.` : ''}${ch.carteAggiunte ? ` ${ch.carteAggiunte === 1 ? 'Il plafond della carta di credito è stato aggiunto' : `Il plafond delle ${ch.carteAggiunte} carte di credito è stato aggiunto`} ai Debiti.` : ''} Ora aggiorna i dati correnti.</p>
       <div class="destra"><button type="button" class="btn btn-testo" data-azione="nascondi-chiusura">OK</button></div></div>` : ''}
-    ${sezione('Target del mese', homeTarget(), { evidenziata: true, info: 'targetMese', id: 'home-target' })}
+    ${sezione('Target e saldo', homeTarget(), { evidenziata: true, info: 'targetMese', id: 'home-target' })}
     ${avanz.length ? sezione('Obiettivi dei salvadanai', avanz.map(([sv, a]) => avanzamentoHtml(sv, a)).join('<hr>'),
     { info: 'salvadanaiHome', espandibile: espandi('home:salvadanai', riassuntoHome.salvadanai()) }) : ''}
     ${sezione('Dati correnti (aggiornare manualmente)', `
@@ -267,7 +262,6 @@ function paginaHome() {
     { info: 'datiCorrenti', id: 'home-correnti', espandibile: espandi('home:correnti', riassuntoHome.correnti()) })}
     ${sezioneCD('crediti')}
     ${sezioneCD('debiti')}
-    ${sezione('Calcoli', homeCalcoli(), { info: 'calcoli', id: 'home-calcoli', espandibile: espandi('home:calcoli', riassuntoHome.calcoli()) })}
     <p class="nota centro">A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.</p>
   </div>`;
 }
@@ -276,10 +270,9 @@ function collegaHome() {
   // aggiorna solo i valori calcolati, senza toccare il campo in cui si sta scrivendo
   const ricalcola = () => {
     vista.querySelector('#home-target .scheda-corpo').innerHTML = homeTarget();
-    vista.querySelector('#home-calcoli .scheda-corpo').innerHTML = homeCalcoli();
     for (const tipo of Object.keys(CD)) vista.querySelector(`#totale-${tipo}`).innerHTML = totaleCD(tipo);
     // riassunti delle schede comprimibili
-    for (const k of ['correnti', 'crediti', 'debiti', 'calcoli']) {
+    for (const k of ['correnti', 'crediti', 'debiti']) {
       const el = vista.querySelector(`#home-${k} .toggle-testi small`);
       if (el) el.textContent = riassuntoHome[k]();
     }
