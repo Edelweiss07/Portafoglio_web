@@ -18,7 +18,7 @@ Voci periodiche e straordinarie, Salvadanai con obiettivi, frasi motivazionali, 
   nell'elenco dei mesi e una scheda dedicata con la frase motivazionale; toccandoli si apre quel mese.
 - **Dettaglio delle voci del mese**: nella scheda di un mese della Proiezione, toccando "Extra (voci straordinarie)"
   o "Periodico" si apre una finestra con le singole voci straordinarie o periodiche del mese e il totale.
-- **Home compatta**: all'apertura si vede solo il Target del mese; le altre schede si aprono e chiudono toccandone il titolo.
+- **Home compatta**: all'apertura si vede solo la scheda Target e saldo (con i calcoli del saldo); le altre schede si aprono e chiudono toccandone il titolo.
 - **Più carte di credito**: in Impostazioni → Carte di credito, ognuna con nome e plafond.
 - **Scheda Obiettivi**: un unico posto per le frasi motivazionali della Home, dei salvadanai e del
   minimo e massimo della proiezione, con l'anteprima della frase che compare adesso.
@@ -96,11 +96,11 @@ Google Drive, e-mail). Se l'app è vuota il backup automatico non parte, per non
 - Saldo al netto dei salvadanai = Saldo contabile − somma dei salvadanai
 - Saldo al netto dei finanziamenti = Saldo contabile − Residuo finanziamenti
 - Saldo netto totale = Saldo contabile − somma dei salvadanai − Residuo finanziamenti
-- Saldo netto = Saldo corrente − Debiti totali + Crediti totali
+- Saldo contabile di oggi (Home) = Saldo corrente − Debiti totali + Crediti totali
 - Crediti e Debiti sono elenchi di voci in Home (importo + breve commento); i totali sono la somma delle voci
 - Plafond = somma dei plafond delle carte di credito (Impostazioni → Carte di credito)
 - Spese carte attuali = Plafond − Residuo carte
-- Saldo disponibile = Saldo netto − Spese carte attuali
+- Saldo disponibile = Saldo contabile di oggi − Spese carte attuali
 - Disponibilità = Saldo disponibile − Target saldo (Saldo contabile previsto per il mese corrente)
 - A inizio mese, alla prima apertura, la Disponibilità del mese finito viene sommata all'Extra di quel mese;
   poi ogni voce periodica o straordinaria attiva nel mese nuovo viene aggiunta come voce di Crediti (importo positivo)
