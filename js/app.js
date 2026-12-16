@@ -12,7 +12,7 @@ import {
   sezione,
 } from './ui.js';
 
-export const VERSIONE_APP = '1.6.1';
+export const VERSIONE_APP = '1.7.0';
 const CHIAVE_STATO = 'portafoglio.stato';
 const CHIAVE_BACKUP = 'portafoglio.ultimoBackup';
 
@@ -251,7 +251,7 @@ function paginaHome() {
   return `<div class="contenuto">
     <h2 class="mese-corrente">${meseTxt(o)}</h2>
     ${ch ? `<div class="banner"><strong>${meseTxt(ch.mese)} chiuso</strong>
-      <p>La Disponibilità di fine mese (${euro(ch.importo)}) è stata riportata su Extra e la proiezione è stata ricalcolata.${ch.vociAggiunte ? ` ${ch.vociAggiunte === 1 ? 'La voce periodica o straordinaria di questo mese è stata aggiunta' : `Le ${ch.vociAggiunte} voci periodiche e straordinarie di questo mese sono state aggiunte`} a Crediti e Debiti.` : ''}${ch.carteAggiunte ? ` ${ch.carteAggiunte === 1 ? 'Il plafond della carta di credito è stato aggiunto' : `Il plafond delle ${ch.carteAggiunte} carte di credito è stato aggiunto`} ai Debiti.` : ''} Ora aggiorna i dati correnti.</p>
+      <p>La Disponibilità di fine mese (${euro(ch.importo)}) è ora l'Extra mese precedente di ${meseTxt(M.succ(ch.mese)).toLowerCase()}.${ch.vociAggiunte ? ` ${ch.vociAggiunte === 1 ? 'La voce periodica o straordinaria di questo mese è stata aggiunta' : `Le ${ch.vociAggiunte} voci periodiche e straordinarie di questo mese sono state aggiunte`} a Crediti e Debiti.` : ''}${ch.carteAggiunte ? ` ${ch.carteAggiunte === 1 ? 'Il plafond della carta di credito è stato aggiunto' : `Il plafond delle ${ch.carteAggiunte} carte di credito è stato aggiunto`} ai Debiti.` : ''} Ora aggiorna i dati correnti.</p>
       <div class="destra"><button type="button" class="btn btn-testo" data-azione="nascondi-chiusura">OK</button></div></div>` : ''}
     ${sezione('Target e saldo', homeTarget(), { evidenziata: true, info: 'targetMese', id: 'home-target' })}
     ${avanz.length ? sezione('Obiettivi dei salvadanai', avanz.map(([sv, a]) => avanzamentoHtml(sv, a)).join('<hr>'),
@@ -262,13 +262,14 @@ function paginaHome() {
     { info: 'datiCorrenti', id: 'home-correnti', espandibile: espandi('home:correnti', riassuntoHome.correnti()) })}
     ${sezioneCD('crediti')}
     ${sezioneCD('debiti')}
-    <p class="nota centro">A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra.</p>
+    <p class="nota centro">La Disponibilità è sempre riportata nella Proiezione del mese prossimo, come Extra mese precedente.</p>
   </div>`;
 }
 
 function collegaHome() {
   // aggiorna solo i valori calcolati, senza toccare il campo in cui si sta scrivendo
   const ricalcola = () => {
+    righe = M.proiezione(stato); // la Disponibilità entra nel mese prossimo
     vista.querySelector('#home-target .scheda-corpo').innerHTML = homeTarget();
     for (const tipo of Object.keys(CD)) vista.querySelector(`#totale-${tipo}`).innerHTML = totaleCD(tipo);
     // riassunti delle schede comprimibili
@@ -308,7 +309,7 @@ function cambiaCD(tipo, fn) {
 const piccola = (etichetta, v, calcolato = false) => riga(etichetta, v, calcolato);
 const finanziamenti = () => stato.finanziamenti || [];
 
-/** Riga Extra (voci straordinarie) o Periodico della scheda del mese: toccandola si apre l'elenco delle voci. */
+/** Riga Voci straordinarie o Periodico della scheda del mese: toccandola si apre l'elenco delle voci. */
 const rigaVoci = (etichetta, v, k, tipo) =>
   `<button type="button" class="riga calcolata riga-tocca" data-voci-mese="${k}" data-voci-tipo="${tipo}"
     aria-label="${esc(etichetta)}: mostra le singole voci"><span>${esc(etichetta)}${ICONE.destra}</span><span class="${classeImporto(v)}">${euro(v)}</span></button>`;
@@ -324,7 +325,7 @@ function dialogoVociMese(k, tipo) {
     titolo: `${periodiche ? 'Voci periodiche' : 'Voci straordinarie'} – ${meseTxt(ym)}`,
     corpo: `${voci.length ? voci.map((v) => riga(v.nome || '(senza nome)', v.importo)).join('')
       : '<p class="nota">Nessuna voce in questo mese.</p>'}
-      <hr>${rigaValore(periodiche ? 'Periodico' : 'Extra (voci straordinarie)', totale, { grande: true })}
+      <hr>${rigaValore(periodiche ? 'Periodico' : 'Voci straordinarie', totale, { grande: true })}
       <p class="nota">Le voci si modificano nella scheda Voci.</p>`,
     azioni: [{ testo: 'Chiudi', tipo: 'testo' }],
   });
@@ -361,8 +362,8 @@ function cardMese(r, est, mm) {
     <div class="mese-dettagli"${aperto ? '' : ' hidden'}>
     ${piccola('Entrate nette', r.entrate)}${piccola('Spese fisse', -r.spese)}${finanziamenti().length ? piccola('Rate finanziamenti', -r.rata) : ''}
     ${piccola(finanziamenti().length ? 'Utile (entrate − spese − rate)' : 'Utile (entrate − spese)', r.utile, true)}
-    ${r.extraManuale ? piccola('Extra (Disponibilità riportata)', r.extraManuale) : ''}
-    ${r.extraVoci ? rigaVoci('Extra (voci straordinarie)', r.extraVoci, r.chiave, 'EXTRA') : ''}
+    ${r.extraPrecedente || M.stessoMese(r.ym, M.succ(oggi())) ? piccola('Extra mese precedente', r.extraPrecedente, true) : ''}
+    ${r.extraVoci ? rigaVoci('Voci straordinarie', r.extraVoci, r.chiave, 'EXTRA') : ''}
     ${r.periodico ? rigaVoci('Periodico', r.periodico, r.chiave, 'PERIODICO') : ''}
     ${r.estinzione ? piccola('Estinzione finanziamenti', -r.estinzione, true) : ''}
 <hr>
@@ -441,8 +442,8 @@ function paginaProiezione() {
         ...(base ? [{ nome: 'Senza estinzioni', colore: 'var(--testo-2)', tratteggio: true, valori: base.map((r) => r.saldoContabile) }] : []),
       ], [i0, i1], `Tutto il periodo, ${anno} evidenziato`, marcatori, elencoEstinzioni(est))}
       ${schedaMinimoMassimo(mm)}
-      ${graficoBarre('Extra di fine mese', NOMI_MESI.map((m) => m[0]), [
-        { nome: 'Disponibilità riportate / extra manuali', colore: COLORI.delta, valori: mesi.map((r) => r?.extraManuale ?? 0) },
+      ${graficoBarre('Extra e voci straordinarie', NOMI_MESI.map((m) => m[0]), [
+        { nome: 'Extra mese precedente', colore: COLORI.delta, valori: mesi.map((r) => r?.extraPrecedente ?? 0) },
         { nome: 'Voci straordinarie', colore: COLORI.straordinarie, valori: mesi.map((r) => r?.extraVoci ?? 0) },
       ], `Totale anno: ${euro(delAnno.reduce((a, r) => a + r.extra, 0))}`)}
       ${ultimo ? sezione(`Fine ${anno}`, `${rigaValore('Saldo contabile', ultimo.saldoContabile, { grande: true })}

@@ -25,6 +25,11 @@ const stato = () => ({
     '2026-06': { extra: 0, spese: 1600 },
   },
 });
+/** Stato vuoto senza mese corrente: la proiezione non riporta la Disponibilità. */
+const vuotoSenzaRiporto = (oggi) => {
+  const { ultimoMeseAperto: _u, ...s } = M.vuoto(oggi);
+  return s;
+};
 const riga = (s, m) => M.proiezione(s).find((r) => r.ym.m === m);
 
 test('saldo contabile', () => {
@@ -48,7 +53,7 @@ test('finanziamenti e salvadanai', () => {
   vicino(r.saldoNettoTotale, 1950 - 600 - 500);
 });
 
-test('riepilogo con crediti e debiti e la chiusura azzera la disponibilità', () => {
+test('riepilogo con crediti e debiti; la chiusura porta la disponibilità nel mese dopo', () => {
   const s = stato();
   const r = M.riepilogo(s, { y: 2026, m: 2 });
   vicino(r.crediti, 100);
@@ -57,7 +62,9 @@ test('riepilogo con crediti e debiti e la chiusura azzera la disponibilità', ()
   vicino(r.speseCarte, 300);
   vicino(r.target, 1700);
   vicino(r.disponibilita, 1900 - 300 - 1700);
-  vicino(M.riepilogo(M.chiudiMese(s, { y: 2026, m: 2 }), { y: 2026, m: 2 }).disponibilita, 0);
+  const chiuso = M.chiudiMese(s, { y: 2026, m: 2 });
+  vicino(chiuso.mesi['2026-03'].extra, r.disponibilita);
+  vicino(riga(chiuso, 2).saldoContabile, 1700);
 });
 
 test('applica solo al mese', () => {
@@ -104,10 +111,9 @@ test('apertura in un mese nuovo chiude il mese precedente', () => {
   const { stato: dopo, chiusura } = M.aperturaApp(aperto, { y: 2026, m: 4 });
   assert.deepEqual(chiusura.mese, { y: 2026, m: 2 });
   vicino(chiusura.importo, atteso);
-  vicino(dopo.mesi['2026-02'].extra, atteso);
-  assert.equal(dopo.mesi['2026-03'], undefined);
+  vicino(dopo.mesi['2026-03'].extra, atteso);
+  assert.equal(dopo.mesi['2026-02'], undefined);
   assert.equal(dopo.ultimoMeseAperto, '2026-04');
-  vicino(M.riepilogo(dopo, { y: 2026, m: 2 }).disponibilita, 0);
   assert.equal(M.aperturaApp(dopo, { y: 2026, m: 4 }).chiusura, null);
 });
 
@@ -121,7 +127,7 @@ test('al cambio mese le voci del mese nuovo si aggiungono a crediti e debiti', (
   const atteso = M.riepilogo(aperto, { y: 2026, m: 2 }).disponibilita;
   const { stato: dopo, chiusura } = M.aperturaApp(aperto, { y: 2026, m: 3 });
   vicino(chiusura.importo, atteso);
-  vicino(dopo.mesi['2026-02'].extra, atteso);
+  vicino(dopo.mesi['2026-03'].extra, atteso);
   assert.equal(chiusura.vociAggiunte, 2);
   const c = dopo.saldoCorrente;
   // quelli già presenti restano uguali, in testa
@@ -206,7 +212,9 @@ test('compilazione guidata crea lo stato', () => {
   assert.equal(s.salvadanai[0].scadenza, '2027-12');
   const righe = M.proiezione(s);
   vicino(righe[0].saldoContabile, 3000 + 700);
-  vicino(righe[1].saldoContabile, 3700 + 700 + 2000);
+  // dicembre riparte dal Saldo disponibile di novembre: 3100 − 120 − 600 di carte
+  vicino(righe[1].extraPrecedente, 2380 - 3700);
+  vicino(righe[1].saldoContabile, 2380 + 700 + 2000);
   vicino(righe[0].residuoFinanziamenti, 4800);
   vicino(righe[0].saldoNettoTotale, 3700 - 4800 - 1000);
   assert.deepEqual(s.saldoCorrente.debiti, [{ id: 'd1', importo: 120, nota: 'Debito' }]);
@@ -245,7 +253,7 @@ test('voce periodica: un mese attivato vale anche negli anni successivi', () => 
 });
 
 test('voce periodica su tutti i mesi: sottratta ogni mese per tutto il periodo', () => {
-  const s = M.vuoto({ y: 2026, m: 1 });
+  const s = vuotoSenzaRiporto({ y: 2026, m: 1 });
   s.impostazioni.fineAnno = 2028;
   s.impostazioni.saldoIniziale = 10000;
   const v = M.tuttiIMesi({ id: 'b', nome: 'Bollette', importo: -100, tipo: 'PERIODICO', mesi: [] }, 2026, true, 2028);
@@ -269,7 +277,7 @@ test('allungare il periodo ripete le voci periodiche negli anni nuovi', () => {
 });
 
 test('compilazione guidata precompilata: senza modifiche restituisce gli stessi calcoli', () => {
-  const s = stato();
+  const s = { ...stato(), ultimoMeseAperto: '2026-04' };
   s.impostazioni.fineAnno = 2028;
   s.voci.push({ id: 't', nome: 'TARI', importo: -125, tipo: 'PERIODICO', mesi: ['2026-05', '2026-11', '2027-05', '2027-11', '2028-05', '2028-11'] });
   s.voci[0].mesi = ['2026-02', '2027-02', '2028-02'];
@@ -339,7 +347,7 @@ test('più finanziamenti: residui separati e totale', () => {
 });
 
 test('estinzione dei finanziamenti: dal più basso, senza andare in negativo', () => {
-  const s = M.vuoto({ y: 2026, m: 1 });
+  const s = vuotoSenzaRiporto({ y: 2026, m: 1 });
   s.impostazioni.saldoIniziale = 0;
   s.mesi['2026-01'] = { extra: 0, entrate: 1000, spese: 250 };
   s.finanziamenti = [
@@ -413,7 +421,7 @@ test('riordino delle voci', () => {
 });
 
 test('estinzione attivata: residuo pagato e utile senza più la rata', () => {
-  const s = M.vuoto({ y: 2026, m: 1 });
+  const s = vuotoSenzaRiporto({ y: 2026, m: 1 });
   s.mesi['2026-01'] = { extra: 0, entrate: 1000, spese: 250 };
   s.finanziamenti = [
     { id: 'grande', nome: 'Auto', residuo: 3000, rata: 200 },
@@ -638,7 +646,7 @@ const vecchioStato = () => {
 };
 
 test('utile: toglie le rate finché c\'è un residuo', () => {
-  const s = M.vuoto({ y: 2026, m: 1 });
+  const s = vuotoSenzaRiporto({ y: 2026, m: 1 });
   s.mesi['2026-01'] = { extra: 0, entrate: 2000, spese: 1500 };
   s.finanziamenti = [{ id: 'f', nome: 'Auto', residuo: 250, rata: 100 }];
   const r = M.proiezione(s);
@@ -699,12 +707,71 @@ test('backup verso Android: le spese comprendono le rate e il saldo è lo stesso
   const android = M.proiezione(s).map((r) => {
     const m = b.mesi[r.chiave] || {};
     entrate = m.entrate ?? entrate; spese = m.spese ?? spese;
-    saldo += entrate - spese + r.extra + r.periodico;
+    saldo += entrate - spese + (m.extra ?? 0) + r.extraVoci + r.periodico;
     return saldo;
   });
-  assert.deepEqual(android, M.proiezione(s).map((r) => r.saldoContabile));
+  // nell'app Android il riporto è nel mese chiuso (marzo) invece che in quello dopo: da aprile il saldo è uguale
+  assert.equal(b.mesi['2026-03'].extra, 250);
+  assert.deepEqual(android, M.proiezione(s).map((r) => r.saldoContabile + (r.ym.m === 3 ? 250 : 0)));
   // ritorno dal backup web e da uno riesportato dall'app Android
   assert.deepEqual(M.normalizza(b).mesi, s.mesi);
-  const { finanziamenti: _f, rateInUtile: _r, speseComprendonoRate: _s, ...daAndroid } = b;
+  const { finanziamenti: _f, rateInUtile: _r, speseComprendonoRate: _s, extraMesePrecedente: _e, extraComeAndroid: _c, ...daAndroid } = b;
   assert.deepEqual(M.proiezione(M.normalizza(daAndroid)).map((r) => r.saldoContabile), android);
+});
+
+// ---------- Extra mese precedente ----------
+
+test('la Disponibilità del mese corrente è sempre l\'Extra mese precedente del mese dopo', () => {
+  const s = { ...stato(), ultimoMeseAperto: '2026-02' };
+  const d = M.riepilogo(s, { y: 2026, m: 2 }).disponibilita;
+  vicino(riga(s, 2).saldoContabile, 1700); // il target non cambia
+  vicino(riga(s, 3).extraPrecedente, d);
+  vicino(riga(s, 3).extraVoci, -1000);
+  vicino(riga(s, 3).saldoContabile, 1200 + d);
+  vicino(riga(s, 4).extraPrecedente, 250);
+  // cambiando il saldo corrente cambia subito, senza salvare nulla nei mesi
+  const piu = { ...s, saldoCorrente: { ...s.saldoCorrente, saldo: 2500 } };
+  vicino(riga(piu, 3).extraPrecedente, d + 500);
+  vicino(riga(piu, 12).saldoContabile, riga(s, 12).saldoContabile + 500);
+  assert.equal(piu.mesi['2026-03'], undefined);
+});
+
+test('chiudere il mese non cambia la proiezione fino al nuovo mese corrente', () => {
+  const s = { ...stato(), ultimoMeseAperto: '2026-02' };
+  const { stato: dopo } = M.aperturaApp(s, { y: 2026, m: 3 });
+  for (const m of [1, 2, 3]) vicino(riga(dopo, m).saldoContabile, riga(s, m).saldoContabile);
+  vicino(riga(dopo, 4).extraPrecedente, 250 + M.riepilogo(dopo, { y: 2026, m: 3 }).disponibilita);
+});
+
+test('corrente fuori periodo o ultimo mese: nessun riporto', () => {
+  const prima = M.proiezione(stato()).map((r) => r.saldoContabile);
+  for (const k of ['2025-12', '2026-12', '2030-01']) {
+    assert.deepEqual(M.proiezione({ ...stato(), ultimoMeseAperto: k }).map((r) => r.saldoContabile), prima);
+  }
+});
+
+test('dati fino alla 1.6: le Disponibilità riportate passano al mese dopo, una volta sola', () => {
+  const v = { ...stato(), rateInUtile: true, ultimoMeseAperto: '2026-05' };
+  v.mesi['2026-03'] = { extra: 40 };
+  const vecchi = M.proiezione(stato()).map((r) => r.saldoContabile + (r.ym.m >= 3 ? 40 : 0));
+  const n = M.normalizza(v);
+  assert.equal(n.mesi['2026-03'], undefined);
+  assert.equal(n.mesi['2026-04'].extra, 40);
+  assert.equal(n.mesi['2026-05'].extra, 250);
+  vicino(riga(n, 5).saldoContabile, vecchi[4]); // target del mese corrente uguale
+  assert.deepEqual(M.normalizza(JSON.parse(JSON.stringify(n))), n);
+  const b = JSON.parse(JSON.stringify(M.perBackup(n)));
+  assert.deepEqual(M.normalizza(b), n);
+  // nel file l'extra è nel mese chiuso, come nell'app Android; riesportato da lì torna uguale
+  assert.equal(b.mesi['2026-04'].extra, 250);
+  const { extraMesePrecedente: _e, extraComeAndroid: _c, ...daAndroid } = b;
+  assert.deepEqual(M.normalizza(daAndroid).mesi, n.mesi);
+});
+
+test('dati fino alla 1.6: un extra nel primo mese, se è quello corrente, resta nel saldo', () => {
+  const v = { ...stato(), rateInUtile: true, ultimoMeseAperto: '2026-01' };
+  v.mesi['2026-01'].extra = 70;
+  const n = M.normalizza(v);
+  vicino(n.impostazioni.saldoIniziale, 1070);
+  vicino(riga(n, 1).saldoContabile, 1570);
 });

@@ -34,7 +34,7 @@ All'apertura si vede solo la scheda Target e saldo: tocca il titolo delle altre 
 3. Se hai salvadanai con un obiettivo, ne vedi l'avanzamento.
 4. In Crediti e Debiti segni i soldi che devi ricevere o pagare: entrano nel Saldo contabile di oggi.
 
-A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito viene riportata automaticamente su Extra e le voci periodiche e straordinarie del mese nuovo vengono aggiunte a Crediti (entrate) e Debiti (uscite), una per voce; ai Debiti si aggiunge anche il plafond di ogni carta di credito. I crediti e debiti che c'erano già restano come sono.
+A inizio mese, alla prima apertura dell'app, la Disponibilità del mese appena finito diventa definitiva come Extra mese precedente del mese nuovo e le voci periodiche e straordinarie del mese nuovo vengono aggiunte a Crediti (entrate) e Debiti (uscite), una per voce; ai Debiti si aggiunge anche il plafond di ogni carta di credito. I crediti e debiti che c'erano già restano come sono.
 
 ${GRASSETTO}`],
 
@@ -47,7 +47,8 @@ ${GRASSETTO}`],
 Disponibilità positiva: hai più soldi di quanto previsto. Negativa: sei sotto il piano.
 La frase sotto cambia in base alla Disponibilità; le frasi e le soglie si impostano nella scheda Obiettivi.
 
-A inizio mese la Disponibilità del mese finito viene sommata all'Extra di quel mese: così la proiezione riparte dai soldi che hai davvero.
+La Disponibilità entra subito nella Proiezione del mese prossimo, come Extra mese precedente, e si aggiorna ogni volta che cambi i dati: così la proiezione riparte sempre dai soldi che hai davvero. A inizio mese il valore diventa definitivo.
+Conta solo quello che hai inserito: se aspetti ancora lo stipendio, o devi ancora pagare qualcosa questo mese, segnalo in Crediti o Debiti.
 
 ${GRASSETTO}`],
 
@@ -96,10 +97,11 @@ Formule:
 • Utile = Entrate nette − Spese fisse − Rate dei finanziamenti.
 • Periodico = somma delle voci periodiche attive nel mese.
 Le entrate e uscite una tantum si inseriscono come voci straordinarie nella scheda Voci.
-Nella scheda di un mese tocca "Extra (voci straordinarie)" o "Periodico" per vedere le singole voci che compongono il totale.
+Nella scheda di un mese tocca "Voci straordinarie" o "Periodico" per vedere le singole voci che compongono il totale.
 
-• Extra (Disponibilità riportata): a inizio mese la Disponibilità del mese finito viene sommata qui in automatico.
-• Saldo contabile = Saldo contabile del mese prima + Utile + Extra + Periodico (− residuo pagato, nel mese in cui hai attivato l'estinzione di un finanziamento).
+• Extra mese precedente = Disponibilità del mese prima. Nel mese dopo quello corrente è la Disponibilità che vedi adesso in Home e cambia insieme a lei; a inizio mese diventa definitiva.
+• Voci straordinarie = somma delle voci straordinarie attive nel mese.
+• Saldo contabile = Saldo contabile del mese prima + Utile + Extra mese precedente + Voci straordinarie + Periodico (− residuo pagato, nel mese in cui hai attivato l'estinzione di un finanziamento).
 • Residuo di ogni finanziamento = Residuo del mese prima − sua Rata; Residuo finanziamenti = somma dei residui.
 • Totale salvadanai = somma dei saldi dei salvadanai.
 • Saldo al netto dei salvadanai = Saldo contabile − Totale salvadanai.
@@ -110,7 +112,8 @@ Minimo e massimo: nel grafico "Andamento" il punto arancione "Min" segna il mese
 
 Grafici: "Andamento" mostra il Saldo contabile su tutto il periodo. I punti verdi numerati indicano da quando puoi estinguere ogni finanziamento senza che il saldo vada mai in negativo: si parte da quello con il residuo più basso, poi il successivo tenendo conto dei soldi già usati. Pagato il residuo, le rate dei mesi dopo restano sul conto.
 Il pulsante "Estingui" accanto a ogni finanziamento ricalcola tutta la proiezione (anche il Target della Home) come se pagassi il residuo in quel mese: il Saldo contabile scende del residuo e dal mese dopo l'utile sale, perché non c'è più la rata. La linea tratteggiata mostra il saldo senza estinzioni. Tocca "✓ Estinto" per tornare indietro.
-"Extra di fine mese" mostra mese per mese le Disponibilità riportate e le voci straordinarie.
+Se estingui nel mese corrente, finché non hai pagato segna il residuo in Debiti: altrimenti i soldi risultano ancora disponibili e dal mese prossimo il saldo risale.
+"Extra e voci straordinarie" mostra mese per mese l'Extra mese precedente e le voci straordinarie.
 
 ${GRASSETTO}`],
 
